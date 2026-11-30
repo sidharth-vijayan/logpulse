@@ -15,5 +15,5 @@ dist/
 htmlcov/
 
 # Large or generated artifacts (datasets, trained models)
-data/
-models/
+/data/
+/models/
