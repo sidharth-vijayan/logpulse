@@ -1,0 +1,59 @@
+from logpulse.config import ParsingConfig
+from logpulse.parsing.templates import TemplateMiner
+from logpulse.schema import Level, LogEvent
+
+CONFIG = ParsingConfig()
+RECEIVING = [
+    "Receiving block blk_-1608999687919862906 src: /10.250.19.102:54106 dest: /10.250.19.102:50010",
+    "Receiving block blk_7503483334202473044 src: /10.251.215.16:55695 dest: /10.251.215.16:50010",
+]
+
+
+def event(message: str) -> LogEvent:
+    return LogEvent(
+        timestamp=None, source="t", level=Level.INFO, message=message, raw=message, line_no=1
+    )
+
+
+def test_masked_variables_share_one_template() -> None:
+    miner = TemplateMiner(CONFIG)
+    first, second = (miner.add(event(m)) for m in RECEIVING)
+    assert first.template_id == second.template_id
+    assert second.template == "Receiving block <BLK> src: /<IP> dest: /<IP>"
+
+
+def test_different_statements_get_different_templates() -> None:
+    miner = TemplateMiner(CONFIG)
+    a = miner.add(event(RECEIVING[0]))
+    b = miner.add(event("PacketResponder 1 for block blk_38865049064139660 terminating"))
+    assert a.template_id != b.template_id
+    assert b.template == "PacketResponder <NUM> for block <BLK> terminating"
+    assert len(miner.templates()) == 2
+
+
+def test_params_are_extracted_on_request() -> None:
+    miner = TemplateMiner(CONFIG)
+    assert miner.add(event(RECEIVING[0])).params == []
+    annotated = miner.add(event(RECEIVING[1]), with_params=True)
+    assert annotated.params == [
+        "blk_7503483334202473044",
+        "10.251.215.16:55695",
+        "10.251.215.16:50010",
+    ]
+
+
+def test_only_the_first_line_shapes_the_template() -> None:
+    miner = TemplateMiner(CONFIG)
+    plain = miner.add(event("query failed"))
+    traced = miner.add(event("query failed\nTraceback (most recent call last):\nTimeoutError: x"))
+    assert plain.template_id == traced.template_id
+
+
+def test_state_round_trip_keeps_ids_and_keeps_learning() -> None:
+    miner = TemplateMiner(CONFIG)
+    original = miner.add(event(RECEIVING[0]))
+    restored = TemplateMiner(CONFIG, state=miner.state())
+    assert restored.templates() == miner.templates()
+    assert restored.add(event(RECEIVING[1])).template_id == original.template_id
+    new = restored.add(event("Verification succeeded for blk_123"))
+    assert new.template_id not in miner.templates()
