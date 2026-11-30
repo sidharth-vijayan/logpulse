@@ -55,11 +55,12 @@ BUILTIN_FORMATS: tuple[FormatSpec, ...] = (
     #   RAS KERNEL INFO instruction cache parity error corrected
     # The first field is LogHub's ground-truth label ("-" = normal). It is kept in
     # extra["label"] for evaluation only and must never be used as a feature.
+    # ~300 lines ("Kill job ... timed out") omit the repeated node field, hence optional.
     FormatSpec(
         name="bgl",
         pattern=r"^(?P<label>\S+) (?P<timestamp>\d+) (?P<date>\d{4}\.\d{2}\.\d{2}) (?P<host>\S+) "
-        r"(?P<time>\S+) (?P<node_repeat>\S+) (?P<type>\S+) (?P<process>\S+) (?P<level>[A-Z]+)"
-        r"(?: (?P<message>.*))?$",
+        r"(?P<time>\S+) (?:(?P<node_repeat>\S+) )?(?P<type>RAS|NULL) (?P<process>\S+) "
+        r"(?P<level>[A-Z]+)(?: (?P<message>.*))?$",
         timestamp_format="epoch",
     ),
     # 2026/11/30 10:00:00 [error] 812#812: *41 connect() failed (111: Connection refused) ...

@@ -148,6 +148,18 @@ def test_bgl_line_without_message() -> None:
     assert fields.message == ""
 
 
+def test_bgl_line_without_repeated_node_field() -> None:
+    # ~300 real BGL lines look like this; they used to be skipped as malformed.
+    line = "- 1119415930 2005.06.21 - 2005-06-21-21.52.10.214285 RAS KERNEL FATAL Kill job 20251 timed out. Block freed."
+    fields = get_parser("bgl", CONFIG).parse(line)
+    assert fields is not None
+    assert (fields.level, fields.process) == (Level.CRITICAL, "KERNEL")
+    assert fields.message == "Kill job 20251 timed out. Block freed."
+    assert "node_repeat" not in fields.extra
+    garbled = "- 1133447861 2005.12.01 - 2005-12-01-06.37.41.417709 time for a single instance of a correctable ddr. RAS KERNEL INFO 0 calls"
+    assert get_parser("bgl", CONFIG).parse(garbled) is None
+
+
 def test_json_edge_cases() -> None:
     parser = get_parser("json", CONFIG)
     for line in ("not json", "{broken", '{"no_message": 1}', "[1, 2]", "{" * 100_000):
