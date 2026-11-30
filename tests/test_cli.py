@@ -74,3 +74,66 @@ def test_parse_errors_exit_2(tmp_path: Path, args: list[str], expected: str) -> 
 def test_missing_file_is_a_usage_error() -> None:
     result = runner.invoke(app, ["parse", "does-not-exist.log"])
     assert result.exit_code == 2
+
+
+def test_train_saves_a_model(tmp_path: Path) -> None:
+    config = tmp_path / "config.yaml"
+    config.write_text("windows:\n  mode: session\n")
+    out = tmp_path / "model.joblib"
+    args = ["train", str(DATA / "hdfs_sample.log"), "-c", str(config), "-m", "pca", "-o", str(out)]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert out.is_file()
+    assert "Model trained" in result.output
+    assert "pca, alarm threshold" in result.output
+
+
+def test_train_errors_exit_2(tmp_path: Path) -> None:
+    result = runner.invoke(app, ["train", str(DATA / "hdfs_sample.log"), "-m", "lstm"])
+    assert result.exit_code == 2
+    assert "unknown model 'lstm'" in result.output
+
+    tiny = tmp_path / "tiny.log"
+    tiny.write_text("081109 203518 143 INFO dfs.DataNode$DataXceiver: Receiving block blk_1\n")
+    result = runner.invoke(app, ["train", str(tiny), "-o", str(tmp_path / "m.joblib")])
+    assert result.exit_code == 2
+    assert "need at least 10 windows" in result.output
+
+
+def test_benchmark_on_the_hdfs_sample(tmp_path: Path) -> None:
+    args = [
+        "benchmark",
+        "-d",
+        "hdfs",
+        "--log",
+        str(DATA / "hdfs_sample.log"),
+        "--labels",
+        str(DATA / "hdfs_sample_labels.csv"),
+        "--results-dir",
+        str(tmp_path),
+        "--no-cache",
+        "-m",
+        "zscore,pca",
+    ]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert "HDFS: sessions keyed by" in result.output
+    assert "zscore" in result.output
+    assert "pca" in result.output
+    assert (tmp_path / "benchmarks.json").is_file()
+    assert (tmp_path / "benchmarks.md").is_file()
+
+
+@pytest.mark.parametrize(
+    ("args", "expected"),
+    [
+        (["-d", "nope"], "unknown dataset 'nope'"),
+        (["-d", "hdfs", "-m", "lstm"], "unknown detector"),
+        (["-d", "hdfs", "--log", str(DATA / "hdfs_sample.log")], "needs block labels"),
+        (["-d", "bgl", "--data-dir", "no-such-dir"], "not found"),
+    ],
+)
+def test_benchmark_input_errors_exit_2(args: list[str], expected: str) -> None:
+    result = runner.invoke(app, ["benchmark", *args])
+    assert result.exit_code == 2
+    assert expected in result.output
