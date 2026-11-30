@@ -46,3 +46,72 @@ parsing:
   #     pattern: '^(?P<timestamp>\S+ \S+) \[(?P<level>\w+)\] (?P<process>[\w.]+): (?P<message>.*)$'
   #     timestamp_format: '%Y-%m-%d %H:%M:%S'
   #     multiline: true
+
+# How events are grouped into the units that get scored.
+#   fixed:   back-to-back windows of size_seconds
+#   sliding: windows of size_seconds starting every step_seconds (size must be a multiple of step)
+#   session: one unit per value matched by session_key (e.g. an HDFS block id), any duration
+windows:
+  mode: sliding
+  size_seconds: 300
+  step_seconds: 60
+  session_key: 'blk_-?\d+'
+
+model:
+  detector: iforest # zscore | iforest | pca
+  # Alarm threshold = this quantile of scores on held-out training windows
+  # (0.99 means roughly 1% of normal-looking windows would still raise an alarm).
+  threshold_quantile: 0.99
+
+# Transparent, rule-based risk score (0-100). Each signal adds up to its weight in points,
+# scaling linearly from 0 to its "_full" value; every score lists the points per signal.
+risk:
+  weights:
+    anomaly_score: 35 # half at the alarm threshold, full one threshold-distance beyond it
+    error_rate: 20 # error ratio above the training baseline
+    critical_events: 15 # CRITICAL / FATAL events in the window
+    repeated_failures: 10 # events matching failure_pattern
+    unseen_templates: 10 # templates never seen in training
+    consecutive_anomalies: 10 # anomalous windows in a row
+  levels: # lowest score of each level; below moderate is LOW
+    moderate: 30
+    high: 60
+    critical: 80
+  error_rate_increase_full: 0.25
+  critical_events_full: 3
+  repeated_failures_full: 10
+  unseen_templates_full: 3
+  consecutive_anomalies_full: 3
+  failure_pattern: '(?i)\b(?:timed?[ -]?out|refused|unreachable|failed|failure|exception)\b'
+
+# What an explanation shows for an unusual window. Related events are potential
+# contributing factors, never a root cause.
+explain:
+  top_templates: 5
+  related_minutes: 10 # look-back for warnings/errors before the window
+  max_related_events: 10
+  max_recommendations: 3
+  # First matching rules win; patterns run against the window's warning/error messages
+  # and its most unusual templates.
+  recommendations:
+    - pattern: '(?i)(?=.*\b(?:db|database|sql|jdbc|postgres|mysql|pool)\b)(?=.*\btime(?:d[ -]?out|out)\b)'
+      advice: 'Database timeouts: check database health, slow queries and the connection-pool size.'
+    - pattern: '(?i)\b(?:connection refused|connection reset|unreachable|no route to host)\b'
+      advice: 'Connections refused or reset: check that the downstream service is up and reachable (ports, firewall, DNS).'
+    - pattern: '(?i)\b(?:out of memory|outofmemory\w*|memoryerror|oom[- ]?kill\w*)\b'
+      advice: 'Memory exhaustion: check memory limits, recent load and possible leaks.'
+    - pattern: '(?i)\b(?:no space left|disk full|quota exceeded)\b'
+      advice: 'Disk space: free space or grow the volume before writes start failing.'
+    - pattern: '(?i)\b(?:permission denied|access denied|unauthori[sz]ed|forbidden|authentication failure)\b'
+      advice: 'Permission or authentication failures: check credentials, file permissions and recent config changes.'
+    - pattern: '(?i)\btime(?:d[ -]?out|out)\b'
+      advice: 'Timeouts: check the latency of the dependency being called and the timeout settings.'
+    - pattern: '(?i)\b(?:parity|ecc|machine check|hardware)\b'
+      advice: 'Hardware-level errors: check the health of the affected node.'
+    - pattern: '(?i)\b(?:replica\w*|datanode|block)\b.*\b(?:exception|fail\w*|error)\b'
+      advice: 'Storage or replication errors: check DataNode health and the network between nodes.'
+
+watch:
+  poll_seconds: 1.0
+  cooldown_seconds: 300 # repeat alerts for the same thing are held back this long
+  alert_level: HIGH # MODERATE | HIGH | CRITICAL
