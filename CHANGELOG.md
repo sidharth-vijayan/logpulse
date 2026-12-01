@@ -16,5 +16,36 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Drain3 template mining with masking rules from config (block ids, UUIDs, IPs, hex, paths, numbers) and exportable state.
 - `logpulse parse PATH`: detected format, parse statistics, throughput, sample events, top templates and malformed-line examples.
 
+- Windowing: fixed and sliding time windows (one streaming implementation for batch and live use) and sessions grouped by an id regex such as HDFS block ids.
+- Features per window: template counts over the training vocabulary, totals, error/warning counts and ratios, unique and unseen templates, burst ratio against the previous windows.
+- Detectors behind one interface (`fit / score / calibrate / predict / save / load`): z-score baseline, Isolation Forest, PCA reconstruction error. Thresholds come from out-of-fold scores on training windows, never from labels.
+- `logpulse train PATH`: fits the configured detector and saves one model file (config, Drain3 state, feature layout, detector, baselines, template co-occurrence).
+- `logpulse benchmark --dataset hdfs|bgl`: chronological train/test evaluation with precision, recall, F1, ROC-AUC, PR-AUC, an oracle best-F1 for reference, and per-window latency, written to `results/benchmarks.json` and `results/benchmarks.md`; parsed windows are cached.
+- `prediction.FailurePredictor`: interface for a future supervised failure-prediction model (not implemented).
+- Full-dataset benchmark results for HDFS_v1 and BGL in `results/`.
+
+- Risk score 0-100 from six capped signals (anomaly score, error-rate increase, critical events, repeated failures, unseen templates, consecutive anomalous windows), with an itemised breakdown and levels LOW / MODERATE / HIGH / CRITICAL.
+- Explanations: most deviating templates, potential contributing factors (warnings and errors during and shortly before the window), co-occurring templates, services involved, and rule-based suggestions from `config.yaml`.
+- `logpulse analyze PATH -m MODEL`: overall picture, the riskiest windows and why; `--output json` and `--fail-on LEVEL` (exit code 1) for scripts and CI.
+- `logpulse report PATH -m MODEL -o report.html|.md|.json`: self-contained HTML report with an inline SVG risk timeline, or Markdown, or JSON.
+- `logpulse watch PATH -m MODEL`: follows a growing log through rotation and truncation and alerts on risky windows, with a cooldown for repeats.
+
+### Changed
+- Default detector is PCA (Isolation Forest can't flag values beyond its training range; see docs/DECISIONS.md #12).
+- Thresholds use 5-fold out-of-fold scores instead of the newest 20% of training windows; the burst feature compares with the median, not the mean, of the previous 10 windows.
+
 ### Fixed
 - BGL lines without the repeated node field (306 FATAL `Kill job ... timed out` events) were skipped as malformed.
+- An HTTP status such as `²` crashed level detection; unknown level names now fall back to keywords, and `Information` and pino's numeric levels are understood.
+- Trailing whitespace made Drain3 parameter extraction backtrack exponentially.
+- Numbers and IPs ending a sentence (`took 5.`) were not masked.
+- One future-dated timestamp swallowed every later event into one window; windowing now restarts after a large jump back in time.
+- The database-timeout suggestion rule was quadratic on long lines; rules now see at most 2,000 characters of a line.
+- Custom formats named like a built-in format didn't replace it during auto-detection.
+- PCA divided by zero when every training window was identical.
+- Characters the console can't encode no longer crash the CLI.
+- `default_year` is limited to four digits; an invalid custom `timestamp_format` is rejected when the config loads.
+
+### Security
+- Terminal control sequences and lone surrogates in log text are replaced before display.
+- `analyze`, `report` and `watch` require `--model-path`: model files are pickles and are never loaded implicitly from the current directory.

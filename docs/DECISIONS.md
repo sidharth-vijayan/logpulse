@@ -110,3 +110,141 @@ Measured with `logpulse parse` on the full files (Windows 11, Python 3.14, one p
 **The malformed counter found a bug:** 306 real BGL lines (FATAL `Kill job ... timed out`) omit the repeated node field and were being skipped. The BGL regex now treats that field as optional and anchors on the type field (`RAS` or `NULL`); the remaining 10 rejected lines are genuinely corrupted (free text where a field should be).
 
 **Consequence:** a full HDFS pass takes about 8 minutes in pure Python, so benchmarks cache the parsed windows instead of re-parsing on every run. Parallelising Drain3 is not straightforward (its tree depends on message order) and not worth it for a batch job that runs a handful of times.
+
+---
+
+## 10. One streaming windowing engine (2026-12-01)
+
+**Chosen:** `time_windows` buckets events into epoch-aligned steps and builds each window from `size / step` consecutive buckets, emitting it as soon as no later event can fall into it. Fixed windows are the special case `step == size`. Empty windows are skipped, and long gaps cost nothing (no loop over empty steps). `session_windows` groups by every id the session regex finds in a message, so a line naming two blocks counts in both, and emits sessions when the input ends.
+
+**Why:** the same generator serves batch `analyze` (the file just ends) and live `watch` (it never does), so the two can't drift apart. Memory holds only the buckets one window spans. Epoch alignment makes windows reproducible across runs and files.
+
+**Alternatives:** `pandas.resample` / `rolling` (needs the whole file in memory and a second code path for live data); counting-based windows of N lines (meaningless when traffic volume changes, and volume changes are themselves a signal).
+
+**Known limits:** events must be roughly time-ordered; a late event is counted in the current step. Sessions stay in memory until the input ends (fine for HDFS's 575k blocks; live session mode would need an inactivity timeout).
+
+---
+
+## 11. Features: template counts plus window statistics (2026-12-01)
+
+**Chosen:** one column per template seen in the training windows (its count in the window), then `total`, `errors`, `warnings`, `error_ratio`, `warning_ratio`, `unique_templates`, `unseen_templates` (distinct templates the training data never produced) and `burst` (window volume divided by the median of the previous 10 windows, floored at 1). The median rather than the mean, so one spike doesn't inflate the baseline and hide the next one; the floor stops a quiet stretch from turning a handful of events into a huge ratio.
+
+**Why:** the event-count vector is the classic representation for log anomaly detection (Xu et al., SOSP 2009; loglizer): an anomalous HDFS block typically shows a template that normal blocks never show, or misses one they always show. The statistics add signals the risk score also uses, so a detector and the rules see the same window. New templates get no column of their own (the model has no notion of them) but are counted, because "something we've never seen" is itself informative.
+
+**Alternatives:** TF-IDF weighting (mostly matters for the PCA detector; the log scaling in the detectors does a similar job); template sequences for LSTM-style models (DeepLog; out of scope, and needs PyTorch); message embeddings (stretch goal).
+
+---
+
+## 12. Three detectors behind one interface (2026-12-01)
+
+**Chosen:** an abstract `Detector` with `fit / score / calibrate / predict / save / load`, and three implementations selected by name in config:
+- **z-score** (statistical baseline): the largest per-feature deviation from the training mean, in standard deviations, after `log1p`. A floor of 0.1 on the standard deviation stops features that never varied in training from producing infinite scores.
+- **Isolation Forest**: random trees isolate unusual windows in fewer splits. It needs no distance metric or scaling, handles hundreds of sparse count columns, and trains on 256-row subsamples, so fitting is fast.
+- **PCA reconstruction error**: normal windows live near a low-dimensional subspace (here: components explaining 95% of variance after `log1p` and standardisation); the anomaly score is the squared distance from it. This is the method the HDFS dataset was published with (Xu et al., SOSP 2009), so results can be compared with the literature.
+
+Counts are log-scaled first because a jump from 0 to 5 matters more than one from 500 to 505. The threshold is the same for all three: a quantile (default 0.99) of *out-of-fold* scores. The training windows are cut into 5 contiguous blocks, each block is scored by a model fitted on the other four, and the saved model is then fitted on all of them. No labels are needed, in-sample optimism can't lower the threshold, and every training window counts toward the quantile. (The first version held out only the newest 20%: on a small log that was 24 windows, and their 99th percentile was a guess that produced 23% false alarms.)
+
+**Default: PCA (updated 2026-12-01).** Isolation Forest cannot score beyond what it saw: a feature that was constant in training, such as an error template that never fired, offers no split, so a window full of new errors looks ordinary (lone spikes are an `xfail` in the tests). On BGL it flagged 1.4% of anomalous windows. PCA flags any departure from the training subspace and was best on both datasets (see `results/benchmarks.md`). When all training windows are identical (normal HDFS blocks often are), PCA keeps zero components and scores the squared distance from the mean.
+
+**Known weakness: z-score under out-of-fold calibration.** Templates that only appear in one block of the training period get huge z-scores when that block is held out, so the 99th percentile lands far above every test window (threshold 67.7 standard deviations on BGL; recall 0). Its ROC-AUC (0.856 on BGL) shows the ranking is still informative; it stays as the baseline, not the default.
+
+**Why PCA rather than LOF as the third model:** LOF's model *is* the training set (the artifact grows with the data and scoring needs a nearest-neighbour search over hundreds of thousands of HDFS sessions), and it is less established for this task.
+
+**Alternatives:** One-Class SVM (scales poorly beyond tens of thousands of rows); autoencoders and LSTMs (stretch goals, need PyTorch); a threshold from `contamination` (assumes you know the anomaly rate in advance).
+
+---
+
+## 13. Evaluation protocol (2026-12-01)
+
+**Chosen:** windows in time order; the first 60% form the training period and the rest the test set. Detectors are fitted only on the *normal* windows of the training period (semi-supervised, like training on a period known to be healthy), and the threshold comes from out-of-fold scores on those training windows (#12). Test labels are used only to compute precision, recall, F1, ROC-AUC and PR-AUC, plus an "oracle F1": the best F1 over all thresholds, picked with the test labels. It is labelled as unreachable and shown only to separate a weak ranking from a badly placed threshold. HDFS: one window per block, labelled by LogHub's block labels. BGL: 60-minute windows every 30 minutes, anomalous if any line in it is labelled. Latency is measured as featurise + score for one window at a time, the path live monitoring takes.
+
+**Why:** a chronological split is what deployment looks like (you train on the past and score the future); a random split leaks future patterns into training. PR-AUC is reported next to ROC-AUC because anomalies are rare in HDFS (about 3% of blocks), where ROC-AUC can look good while precision is poor.
+
+**Caveats, stated in the results:** Drain3 mines templates over the whole file in one unsupervised pass (no labels involved, standard in the LogHub benchmarks). Sliding BGL windows overlap, so the first test window shares 30 minutes with the last training window. Parsed windows are cached under `data/cache/`, keyed by file and parsing config.
+
+**Alternatives:** random or per-session shuffled splits (optimistic); unsupervised training on all windows including anomalies (more realistic for unlabelled production logs, worse numbers; a possible extra row in the table later); best-F1 thresholds picked on the test set (common in papers, but that tunes on the answers).
+
+---
+
+## 14. One model file (2026-12-01)
+
+**Chosen:** `logpulse train` saves one joblib file holding the config used, the Drain3 state, the feature layout, the fitted detector with its threshold, and per-column training means and standard deviations (the baselines that explanations compare against).
+
+**Why:** analysing new logs must reproduce training exactly: same masking, same template ids, same columns. One file can't get half-updated.
+
+**Watch out:** joblib unpickles, which can execute code, so only load model files you created yourself (README limitation). The Drain3 state inside is jsonpickle, with the same caveat.
+
+---
+
+## 15. Supervised failure prediction: interface only (2026-12-01)
+
+**Chosen:** `prediction.FailurePredictor`, a `Protocol` with `fit(features, failed_within_horizon)` and `predict_proba(features)` plus a `horizon`. Nothing implements or calls it.
+
+**Why:** real failure prediction needs labelled incident history ("the service failed at T"), which LogHub doesn't provide in that form. Defining where such a model would plug in, using the same feature matrices, shows the extension path without pretending the current tool predicts failures.
+
+---
+
+## 16. Risk score: six capped, itemised signals (2026-12-01)
+
+**Chosen:** the 0-100 score is the sum of six signals. Each grows linearly up to a saturation value and is capped at its weight. Defaults (all in `config.yaml`):
+
+| Signal | Max points | Full at |
+|---|---|---|
+| anomaly score | 35 | half at the threshold, full at median + 2 × (threshold − median) |
+| error-rate increase over the training baseline | 20 | +25 percentage points |
+| critical events | 15 | 3 |
+| repeated failures (templates matching `failure_pattern`) | 10 | 10 events; a single failure scores 0 |
+| templates never seen in training | 10 | 3 |
+| anomalous windows in a row | 10 | 3 |
+
+Levels: LOW < 30 ≤ MODERATE < 60 ≤ HIGH < 80 ≤ CRITICAL. Every point appears in the breakdown with a one-line reason.
+
+**Why:** anyone can recompute a score by hand, and every weight is a config value. The detector score alone has no context: a window of unusual INFO noise far past the threshold would outrank a modest window full of FATALs.
+
+**Alternatives:** a learned scoring model (needs labelled incidents, see #15); detector score only (no context); multiplicative combinations (harder to explain, and one zero signal hides the rest).
+
+---
+
+## 17. Explanations: deviations, context, co-occurrence, rule-based advice (2026-12-01)
+
+**Chosen:** every anomalous or non-LOW window gets:
+- the templates that deviate most from the training baseline, including templates never seen in training and expected ones that went missing;
+- warning-or-worse events during the window and in the 10 minutes before it, labelled *potential contributing factors*;
+- templates that usually occur together with the top ones (Jaccard similarity ≥ 0.5 over training windows, computed at train time and stored in the model);
+- the services (process, else host) behind the notable events;
+- up to 3 suggestions from regex rules in `config.yaml`. Rules see at most 2,000 characters of a line, so no rule can be slow on a huge line.
+
+**Why:** each piece can be checked against the raw log, and none of it claims causality.
+
+**Alternatives:** SHAP on the detector (explains the model rather than the incident, and is slow for Isolation Forest); LLM summaries (a stretch goal: not deterministic, and needs a network or a local model).
+
+---
+
+## 18. Reports: one result model, three renderers (2026-12-01)
+
+**Chosen:** `analyze` builds an `AnalysisResult` (pydantic). `report` writes it as JSON (the model dump), Markdown, or one self-contained HTML file (Jinja2 with autoescaping, and an inline SVG risk timeline with level bands: no JavaScript, no external assets). Past 300 windows, the timeline groups neighbours and each bar shows its group's peak, so short spikes stay visible.
+
+**Why:** the CLI table, CI (`--output json`, `--fail-on`) and the report all read the same object, so they can't disagree. A static HTML file can be attached to a ticket and opened offline.
+
+**Alternatives:** Plotly or Chart.js (a dependency or a CDN, and interactive charts aren't needed for one timeline); PDF (needs a renderer dependency).
+
+---
+
+## 19. Live watching: polling, not file-system events (2026-12-01)
+
+**Chosen:** `watch` polls the file (a `stat` call while idle, every second by default). It reopens the file after rotation (device or inode change) or truncation (size shrinks), and feeds lines through the same parser, Drain3 state and windowing as `analyze`. It alerts at HIGH and above, holding back repeats about the same leading template for 300 s.
+
+**Why:** polling works the same on Windows, Linux and macOS without a new dependency (`watchdog`), and a second of latency doesn't matter next to 5-minute windows. The file is opened only to read, so writers on Windows can still rotate it.
+
+**Limits** are listed in the README.
+
+---
+
+## 20. Hardening after an independent review (2026-12-01)
+
+An independent review of the week 1-3 code found bugs that were then reproduced and fixed, each with a regression test:
+- **Crashes on input:** an HTTP status of `²` (`isdigit()` but not `int()`-able) now falls back to keywords. Control characters (terminal escape sequences) and lone surrogates in log text become U+FFFD. Output streams use `errors="replace"`, so characters the console can't encode don't crash the CLI.
+- **Slow input:** trailing whitespace made Drain3's parameter regex backtrack exponentially, so lines are now stripped. The database-timeout rule was quadratic on long lines, so it is now anchored and recommendation rules see at most 2,000 characters.
+- **Wrong results:** `took 5.` and `peer 10.0.0.1.` (a number or IP ending a sentence) were not masked. A single future-dated timestamp swallowed every later event into one window: a jump back of more than max(window, 1 hour) now restarts windowing. Custom formats named like a built-in now replace it in detection too. More level names are understood (`Information`, pino's numeric levels).
+- **Security:** `analyze`, `report` and `watch` require `--model-path`. Models are pickles, so one is never loaded implicitly from the current directory.
+- **Config:** `default_year` must have four digits, and a custom `timestamp_format` is checked when the config loads instead of silently yielding no timestamps.

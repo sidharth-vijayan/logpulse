@@ -2,7 +2,7 @@
 
 Local-first CLI that turns raw logs into structured events, finds unusual stretches of activity, and explains why they look risky.
 
-> **Status: Week 1 of 4.** The parsing layer works end to end: formats, auto-detection, multiline events, Drain3 templates. Windowing, detectors, risk scoring and reports are in progress; see [CHANGELOG.md](CHANGELOG.md).
+> **Status: Week 3 of 4.** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end, with real LogHub numbers below. Week 4: more tests, a demo, README polish. See [CHANGELOG.md](CHANGELOG.md).
 
 **What it is, and what it isn't.** LogPulse does unsupervised *anomaly detection* plus a transparent, rule-based *risk score*. It does **not** predict failures, and events shown next to an anomaly are *potential contributing factors*, never a root cause.
 
@@ -13,11 +13,18 @@ flowchart LR
     A[Log file] --> B["Reader<br/>streaming · multiline<br/>malformed lines counted"]
     B --> C["Format parser<br/>auto-detected"]
     C --> D["Drain3<br/>templates"]
-    D --> E["Windows / sessions<br/>(Week 2)"]
-    E --> F["Features<br/>(Week 2)"]
-    F --> G["Detectors: z-score,<br/>Isolation Forest, PCA<br/>(Week 2)"]
-    G --> H["Risk score 0-100<br/>+ explanation<br/>(Week 3)"]
+    D --> E["Windows / sessions<br/>fixed · sliding · by id"]
+    E --> F["Features<br/>template counts + stats"]
+    F --> G["Detectors: z-score,<br/>Isolation Forest, PCA"]
+    G --> H["Risk score 0-100<br/>+ explanation"]
+    H --> I["analyze · report · watch"]
 ```
+
+1. **Parse**: each line becomes an event (timestamp, level, host, process, message); Drain3 turns messages into templates such as `Receiving block <BLK> src: /<IP> dest: /<IP>`.
+2. **Window**: events are grouped into time windows (fixed or sliding) or sessions (e.g. every line about one HDFS block).
+3. **Featurise**: per window, how often each known template occurred, plus volume, error/warning ratios, unseen templates and a burst ratio.
+4. **Detect**: a model trained on normal windows scores how unusual each new window is; the alarm threshold comes from out-of-fold scores on the training windows, not from labels.
+5. **Score and explain**: six transparent signals add up to a 0-100 risk score, with every point itemised. Risky windows list the templates that deviate most, potential contributing factors, co-occurring templates, the services involved and rule-based suggestions.
 
 ## Install
 
@@ -35,7 +42,18 @@ Requires Python 3.11+.
 logpulse parse app.log                          # auto-detect the format
 logpulse parse HDFS.log --format hdfs -n 5      # force a format, show 5 sample events
 logpulse parse app.log --config config.yaml     # custom formats, masking, Drain3 settings
+
+logpulse train healthy.log -o models/app.joblib             # learn what normal looks like (PCA)
+logpulse analyze today.log -m models/app.joblib             # riskiest windows and why
+logpulse analyze today.log -m models/app.joblib -o json --fail-on high   # for scripts and CI
+logpulse report today.log -m models/app.joblib -o report.html            # or .md / .json
+logpulse watch /var/log/app.log -m models/app.joblib        # follow live, alert at HIGH+
+
+logpulse benchmark --dataset hdfs               # evaluate all detectors on LogHub HDFS_v1
+logpulse benchmark --dataset bgl -m iforest,pca # or a subset, on BGL
 ```
+
+`analyze` prints the overall picture (windows scored, how many at each risk level, the peak), a table of the riskiest windows with their main signals, and for the riskiest one: why it scored what it did, the most unusual templates, potential contributing factors and suggestions. `--window` and `--threshold` override the trained values; `--format` overrides the trained format.
 
 `parse` prints the detected format, line/event/malformed counts, throughput, sample events, the most frequent templates and examples of skipped lines. On the full HDFS_v1 dataset:
 
@@ -69,7 +87,7 @@ logpulse parse app.log --config config.yaml     # custom formats, masking, Drain
 
 Anything else: add a regex with named groups under `custom_formats` in [`config.yaml`](config.yaml), which documents every option and its default.
 
-Exit codes: `0` success; `2` bad arguments, config or input (unknown format, nothing detected, invalid config).
+Exit codes: `0` success; `1` `analyze --fail-on LEVEL` and some window reached that level; `2` bad arguments, config or input (unknown format, nothing detected, invalid config, unreadable model).
 
 ## Datasets
 
@@ -78,6 +96,17 @@ python -I scripts/download_data.py
 ```
 
 Downloads LogHub's HDFS_v1 (187 MB zip) and BGL (57 MB zip) from Zenodo, verifies their MD5 checksums, extracts them into `data/` (about 2.8 GB in total, gitignored) and writes small labelled samples to `tests/data/`. Re-running skips finished work.
+
+## Limitations
+
+- **Anomaly detection, not failure prediction.** An unusual window is not necessarily a failing system, and a failure that looks like normal traffic won't be flagged. Contributing factors are correlations in time, not causes.
+- **Trust model files like code.** Models are pickles (joblib, plus Drain3's jsonpickle state): loading one can run code. Only load models you trained.
+- **Input:** UTF-8 (with or without BOM). UTF-16 files, such as PowerShell 5.1's `>` redirection, are not decoded. There is no cap on line length.
+- **Time order:** windows assume roughly ordered timestamps. A late line joins the current window; a jump back of more than max(window, 1 hour) restarts windowing, which can split the windows around the jump. Year-less syslog timestamps get one fixed year, so a log spanning New Year goes backwards.
+- **Sessions** (HDFS block ids) are kept in memory until the input ends; `watch` needs a time-window model.
+- **`watch`:** lines written in the last poll before a rotation can be missed; line numbers count from when watching started; the newest event is processed only when the next line arrives (it might still get continuation lines); cooldown keys are never forgotten (fine for days of running, not months).
+- **Reports:** the timeline's level bands use the default thresholds, and the top-windows list can contain overlapping sliding windows.
+- **z-score baseline:** under out-of-fold calibration its threshold can become too high to fire (recall 0 on BGL; see docs/DECISIONS.md #12). PCA is the default.
 
 ## Development
 
