@@ -1,9 +1,12 @@
+from collections.abc import Iterator
 from pathlib import Path
 
 import pytest
+from conftest import AppLog
 from typer.testing import CliRunner
 
 from logpulse.cli import app
+from logpulse.schema import AnalysisResult
 
 runner = CliRunner(env={"COLUMNS": "200"})  # wide output: no wrapping in assertions
 DATA = Path(__file__).parent / "data"
@@ -137,3 +140,109 @@ def test_benchmark_input_errors_exit_2(args: list[str], expected: str) -> None:
     result = runner.invoke(app, ["benchmark", *args])
     assert result.exit_code == 2
     assert expected in result.output
+
+
+@pytest.fixture
+def minute_model(tmp_path: Path, app_log: AppLog) -> Path:
+    """A model trained on two healthy hours, one-minute windows."""
+    config = tmp_path / "minutes.yaml"
+    config.write_text("windows:\n  mode: fixed\n  size_seconds: 60\n")
+    model = tmp_path / "model.joblib"
+    healthy = app_log(tmp_path / "healthy.log", minutes=120, seed=1)
+    result = runner.invoke(app, ["train", str(healthy), "-c", str(config), "-o", str(model)])
+    assert result.exit_code == 0, result.output
+    return model
+
+
+def test_analyze_table_json_and_fail_on(
+    tmp_path: Path, app_log: AppLog, minute_model: Path
+) -> None:
+    log = app_log(tmp_path / "incident.log", minutes=60, seed=2, incident=range(30, 33))
+    base = ["analyze", str(log), "--model-path", str(minute_model)]
+
+    table = runner.invoke(app, base)
+    assert table.exit_code == 0, table.output
+    assert "Riskiest windows" in table.output
+    assert "Database timeouts" in table.output
+    assert "not root causes" in table.output
+
+    as_json = runner.invoke(app, [*base, "--output", "json"])
+    assert as_json.exit_code == 0, as_json.output
+    result = AnalysisResult.model_validate_json(as_json.stdout)
+    assert max(w.risk.score for w in result.windows) >= 80
+
+    assert runner.invoke(app, [*base, "--fail-on", "critical"]).exit_code == 1
+    healthy = app_log(tmp_path / "calm.log", minutes=30, seed=5)
+    calm = runner.invoke(
+        app, ["analyze", str(healthy), "-m", str(minute_model), "--fail-on", "critical"]
+    )
+    assert calm.exit_code == 0, calm.output
+
+
+def test_analyze_input_errors(tmp_path: Path, minute_model: Path) -> None:
+    log = DATA / "hdfs_sample.log"
+    bad_output = runner.invoke(app, ["analyze", str(log), "-m", str(minute_model), "-o", "xml"])
+    assert bad_output.exit_code == 2
+    bad_level = runner.invoke(app, ["analyze", str(log), "-m", str(minute_model), "--fail-on", "x"])
+    assert bad_level.exit_code == 2
+    not_a_model = tmp_path / "junk.joblib"
+    not_a_model.write_bytes(b"not a pickle")
+    junk = runner.invoke(app, ["analyze", str(log), "-m", str(not_a_model)])
+    assert junk.exit_code == 2
+    assert "cannot load model" in junk.output
+
+
+@pytest.mark.parametrize("suffix", [".html", ".md", ".json"])
+def test_report_writes_each_format(
+    tmp_path: Path, app_log: AppLog, minute_model: Path, suffix: str
+) -> None:
+    log = app_log(tmp_path / "incident.log", minutes=45, seed=2, incident=range(30, 33))
+    out = tmp_path / f"report{suffix}"
+    result = runner.invoke(app, ["report", str(log), "-m", str(minute_model), "-o", str(out)])
+    assert result.exit_code == 0, result.output
+    assert "Report written" in result.output
+    text = out.read_text(encoding="utf-8")
+    assert "CRITICAL" in text
+    if suffix == ".html":
+        assert "<svg" in text
+
+
+def test_watch_alerts_with_cooldown(
+    tmp_path: Path, app_log: AppLog, minute_model: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    log = app_log(tmp_path / "live.log", minutes=45, seed=2, incident=range(30, 33))
+
+    def finite_follow(path: Path, **_: object) -> Iterator[str]:
+        yield from path.read_text(encoding="utf-8").splitlines()
+
+    monkeypatch.setattr("logpulse.watch.follow", finite_follow)
+    result = runner.invoke(app, ["watch", str(log), "-m", str(minute_model)])
+    assert result.exit_code == 0, result.output
+    assert "Watching" in result.output
+    assert "45 windows scored" in result.output
+    # HIGH, then a repeat (held back by the cooldown), then an escalation to CRITICAL
+    assert "2 alerts" in result.output
+    assert "Database timeouts" in result.output
+
+
+def test_watch_rejects_session_models(tmp_path: Path) -> None:
+    config = tmp_path / "sessions.yaml"
+    config.write_text("windows:\n  mode: session\n")
+    model = tmp_path / "sessions.joblib"
+    trained = runner.invoke(
+        app, ["train", str(DATA / "hdfs_sample.log"), "-c", str(config), "-o", str(model)]
+    )
+    assert trained.exit_code == 0, trained.output
+    result = runner.invoke(app, ["watch", str(tmp_path / "x.log"), "-m", str(model)])
+    assert result.exit_code == 2
+    assert "time windows" in result.output
+
+
+@pytest.mark.parametrize("command", ["analyze", "report", "watch"])
+def test_model_path_is_required(tmp_path: Path, command: str) -> None:
+    # Models are pickles: never load one implicitly from the current directory.
+    log = tmp_path / "x.log"
+    log.write_text("hello\n", encoding="utf-8")
+    result = runner.invoke(app, [command, str(log)])
+    assert result.exit_code == 2
+    assert "Missing option" in result.output

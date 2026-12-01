@@ -5,7 +5,7 @@ Protocol (test labels are used for scoring only, never for training or threshold
   the test set;
 - detectors are fitted on the *normal* windows of the training period (semi-supervised, as
   when you train on a period known to be healthy);
-- the alarm threshold is a quantile of scores on held-out training windows (pipeline.fit_detector);
+- the alarm threshold is a quantile of out-of-fold training scores (pipeline.fit_detector);
 - Drain3 templates are mined over the whole file in one pass, which uses no labels.
 """
 
@@ -27,7 +27,12 @@ import joblib
 import numpy as np
 from numpy.typing import NDArray
 from pydantic import BaseModel
-from sklearn.metrics import average_precision_score, precision_recall_fscore_support, roc_auc_score
+from sklearn.metrics import (
+    average_precision_score,
+    precision_recall_curve,
+    precision_recall_fscore_support,
+    roc_auc_score,
+)
 
 from logpulse.config import Config, WindowConfig
 from logpulse.detectors import DETECTORS, Detector
@@ -74,6 +79,9 @@ class DetectorMetrics(BaseModel):
     f1: float
     roc_auc: float | None  # None when the test set holds only one class
     pr_auc: float | None
+    # F1 at the best threshold picked *with the test labels*: an upper bound showing how much
+    # is lost to threshold choice, not a result the tool could achieve in practice.
+    best_f1_oracle: float | None
     threshold: float
     fit_seconds: float
     latency_ms_p50: float  # featurise + score one window, as in live monitoring
@@ -206,6 +214,7 @@ def run_benchmark(
                 f1=float(f1),
                 roc_auc=float(roc_auc_score(y_test, scores)) if both_classes else None,
                 pr_auc=float(average_precision_score(y_test, scores)) if both_classes else None,
+                best_f1_oracle=_best_f1(y_test, scores) if both_classes else None,
                 threshold=detector.threshold,
                 fit_seconds=round(fit_seconds, 3),
                 latency_ms_p50=round(p50, 3),
@@ -232,10 +241,16 @@ def run_benchmark(
     )
 
 
+def _best_f1(y: NDArray[np.bool_], scores: NDArray[np.float64]) -> float:
+    precision, recall, _ = precision_recall_curve(y, scores)
+    f1 = 2 * precision * recall / np.maximum(precision + recall, 1e-12)
+    return float(f1.max())
+
+
 PROTOCOL = (
     "Chronological split: the first 60% of windows are the training period, the rest the test "
     "set. Detectors are fitted on the normal windows of the training period; the alarm "
-    "threshold is the 99th percentile of scores on held-out training windows. Test labels are "
+    "threshold is the 99th percentile of out-of-fold scores on those windows. Test labels are "
     "only used to compute these metrics. Latency = featurise + score one window."
 )
 
@@ -266,14 +281,20 @@ def markdown(data: dict[str, Any]) -> str:
             f"windows; {r.test_windows:,} test windows, {r.test_anomaly_rate:.1%} anomalous. "
             f"Run {r.created:%Y-%m-%d} on Python {r.environment.get('python', '?')}.",
             "",
-            "| Detector | Precision | Recall | F1 | ROC-AUC | PR-AUC | Latency p50 / p95 (ms) |",
-            "|---|---|---|---|---|---|---|",
+            "| Detector | Precision | Recall | F1 | ROC-AUC | PR-AUC | Best F1 (oracle) "
+            "| Latency p50 / p95 (ms) |",
+            "|---|---|---|---|---|---|---|---|",
         ]
         for m in r.metrics:
             lines.append(
                 f"| {m.detector} | {m.precision:.3f} | {m.recall:.3f} | {m.f1:.3f} | "
-                f"{fmt(m.roc_auc)} | {fmt(m.pr_auc)} | "
+                f"{fmt(m.roc_auc)} | {fmt(m.pr_auc)} | {fmt(m.best_f1_oracle)} | "
                 f"{m.latency_ms_p50:.1f} / {m.latency_ms_p95:.1f} |"
             )
         lines.append("")
+    lines.append(
+        "Best F1 (oracle) uses the test labels to pick the threshold: it shows how much is lost "
+        "to the label-free threshold, and is not a result the tool can reach in practice."
+    )
+    lines.append("")
     return "\n".join(lines)

@@ -9,9 +9,11 @@ from importlib.metadata import version
 from pathlib import Path
 
 import joblib
+import numpy as np
 
 from logpulse.config import Config, WindowConfig
 from logpulse.detectors import Detector, make_detector
+from logpulse.explain import cooccurrence
 from logpulse.features import FeatureSpace, Matrix
 from logpulse.parsing.formats import LineParser
 from logpulse.parsing.reader import iter_events
@@ -19,7 +21,7 @@ from logpulse.parsing.templates import TemplateMiner
 from logpulse.schema import LogEvent, ParseStats
 from logpulse.windows import Window
 
-CALIBRATION_SHARE = 0.2  # newest share of training windows, held out to set the threshold
+CALIBRATION_FOLDS = 5  # contiguous blocks for out-of-fold threshold calibration
 MIN_TRAINING_WINDOWS = 10
 
 
@@ -48,19 +50,26 @@ def describe_windows(config: WindowConfig) -> str:
 
 
 def fit_detector(X: Matrix, name: str, quantile: float) -> Detector:
-    """Fit on the older windows; set the alarm threshold on the newest CALIBRATION_SHARE.
+    """Fit on all of ``X``; set the alarm threshold from out-of-fold scores.
 
-    Calibrating on windows the model never saw keeps the threshold honest: in-sample scores
-    are optimistically low for models that fit their training data closely (PCA, z-score).
+    ``X`` is cut into CALIBRATION_FOLDS contiguous blocks and each block is scored by a model
+    fitted on the others, so every training window gets an out-of-sample score and the
+    threshold is the ``quantile`` of all of them. Scoring the windows a model was fitted on
+    is optimistic, and a single small held-out slice turns a 99th percentile into a guess
+    (24 calibration windows gave 23% false alarms on a small log during development).
     """
     if len(X) < MIN_TRAINING_WINDOWS:
         raise ValueError(
             f"need at least {MIN_TRAINING_WINDOWS} windows to train, got {len(X)}: "
             "use a longer log or smaller windows"
         )
-    n_calibration = max(1, int(len(X) * CALIBRATION_SHARE))
-    detector = make_detector(name).fit(X[:-n_calibration])
-    detector.calibrate(X[-n_calibration:], quantile)
+    scores = np.empty(len(X))
+    for block in np.array_split(np.arange(len(X)), CALIBRATION_FOLDS):
+        others = np.ones(len(X), dtype=bool)
+        others[block] = False
+        scores[block] = make_detector(name).fit(X[others]).score(X[block])
+    detector = make_detector(name).fit(X)
+    detector.set_threshold(scores, quantile)
     return detector
 
 
@@ -75,6 +84,7 @@ class ModelBundle:
     detector: Detector
     feature_mean: Matrix  # per-column mean over training windows: baselines for explanations
     feature_std: Matrix
+    cooccur: dict[int, list[int]]  # template -> templates that usually share its window
     trained_on: dict[str, str | int]
     created: datetime
     logpulse_version: str
@@ -95,6 +105,7 @@ def train(
         detector=detector,
         feature_mean=X.mean(axis=0),
         feature_std=X.std(axis=0),
+        cooccur=cooccurrence(windows),
         trained_on={
             "source": source,
             "windows": len(windows),

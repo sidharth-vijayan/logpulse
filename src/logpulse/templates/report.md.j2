@@ -1,0 +1,98 @@
+# LogPulse report: {{ r.source|md }}
+
+{{ disclaimer }}
+
+## Summary
+
+| Field | Value |
+|---|---|
+| Source | {{ r.source|md }} ({{ r.format|md }} format) |
+| Detector | {{ r.detector|md }}, anomaly threshold {{ r.threshold|num }} |
+| Windowing | {{ r.windowing|md }} |
+| Time span | {{ span }} |
+| Parsed | {{ r.parse.lines|num }} lines, {{ r.parse.events|num }} events, {{ r.parse.malformed|num }} malformed lines skipped |
+| Windows | {{ total|num }} analysed, {{ anomalous|num }} flagged anomalous |
+| Peak risk | {% if peak %}{{ peak.risk.level }} {{ peak.risk.score }}: {{ peak|label|md }}{% else %}-{% endif %} |
+| Analysed at | {{ r.analyzed_at|dt }} |
+
+## Health
+
+| Level | Windows | Share |
+|---|---:|---:|
+{% for level, count in health %}
+| {{ level }} | {{ count|num }} | {{ "%.1f%%"|format(100 * count / total) if total else "-" }} |
+{% endfor %}
+
+## Top risky windows
+
+{% for w in top %}
+### {{ loop.index }}. {{ w.risk.level }} {{ w.risk.score }}: {{ w|label|md }}
+
+| Events | Errors | Warnings | Anomaly score | Anomalous |
+|---:|---:|---:|---:|---|
+| {{ w.total|num }} | {{ w.errors|num }} | {{ w.warnings|num }} | {{ w.anomaly_score|num }} | {{ "yes" if w.is_anomaly else "no" }} |
+
+#### Risk breakdown
+
+| Signal | Points / max | Detail |
+|---|---:|---|
+{% for s in w.risk.breakdown %}
+| {{ s.signal|md }} | {{ s.points|num }} / {{ s.max_points|num }} | {{ s.detail|md }} |
+{% endfor %}
+{% if w.explanation %}
+{% set x = w.explanation %}
+{% if x.top_templates %}
+
+#### Top deviating templates
+
+| Template | Count | Expected |
+|---|---:|---:|
+{% for t in x.top_templates %}
+| {{ t.template|code }} | {{ t.count|num }} | {{ "unseen in training" if t.unseen else t.expected|num }} |
+{% endfor %}
+{% endif %}
+{% if x.co_occurring %}
+
+#### Usually appear alongside
+
+| Template |
+|---|
+{% for c in x.co_occurring %}
+| {{ c|code }} |
+{% endfor %}
+{% endif %}
+{% if x.related_events %}
+
+#### Related events (potential contributing factors)
+
+| Time | Level | Service | Message | When |
+|---|---|---|---|---|
+{% for e in x.related_events %}
+| {{ e.timestamp|dt }} | {{ e.level }} | {{ (e.service or "-")|md }} | {{ e.message|code }} | {{ e.when }} |
+{% endfor %}
+{% endif %}
+{% if x.services %}
+
+#### Services (warnings and errors in the window)
+
+| Service | Events |
+|---|---:|
+{% for name, n in x.services|dictsort(by="value", reverse=true) %}
+| {{ name|md }} | {{ n|num }} |
+{% endfor %}
+{% endif %}
+{% if x.recommendations %}
+
+#### Recommendations
+
+| Recommendation |
+|---|
+{% for advice in x.recommendations %}
+| {{ advice|md }} |
+{% endfor %}
+{% endif %}
+{% endif %}
+
+{% else %}
+No windows to report.
+{% endfor %}
