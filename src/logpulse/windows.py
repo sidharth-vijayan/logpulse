@@ -17,6 +17,7 @@ from logpulse.schema import Level, LogEvent
 
 EPOCH = datetime(1970, 1, 1)
 NOTABLE_LIMIT = 20  # warning-or-worse events kept per window for explanations
+MAX_LATE_SECONDS = 3600  # later than this (or than a window) behind = clock jump: restart
 _ERROR_LEVELS = frozenset({Level.ERROR, Level.CRITICAL})
 _NOTABLE_LEVELS = frozenset({Level.WARN, Level.ERROR, Level.CRITICAL})
 
@@ -74,11 +75,16 @@ def time_windows(events: Iterable[LogEvent], size: int, step: int) -> Iterator[W
     Events are bucketed by step; a window is the sum of ``size // step`` consecutive buckets
     and is emitted as soon as no later event can fall into it. Steps are aligned to the Unix
     epoch, so windows line up across files. Events should arrive in time order: a late
-    event is counted in the current step, and an event without a timestamp joins the
-    current step (or is dropped if nothing timestamped has been seen yet).
+    event is counted in the current step, unless it is so late (``MAX_LATE_SECONDS`` or a
+    whole window) that the clock must have jumped; then the open windows are emitted and
+    windowing restarts from the new time. An event without a timestamp joins the current
+    step (or is dropped if nothing timestamped has been seen yet).
     """
     span = size // step
     step_delta = timedelta(seconds=step)
+    # An event this many steps behind is a clock jump, not a late line: one bad future-dated
+    # timestamp would otherwise swallow every later event into its own step.
+    max_late = max(span, MAX_LATE_SECONDS // step)
     buckets: deque[tuple[int, Window]] = deque()  # recent non-empty steps, oldest first
     current: int | None = None
     for event in events:
@@ -88,6 +94,9 @@ def time_windows(events: Iterable[LogEvent], size: int, step: int) -> Iterator[W
                 current = index
             elif index > current:
                 yield from _finished(buckets, current, index, span, step, size)
+                current = index
+            elif current - index >= max_late:  # restart the windows from the new time
+                yield from _finished(buckets, current, current + span, span, step, size)
                 current = index
         if current is None:
             continue
@@ -128,7 +137,8 @@ def session_windows(events: Iterable[LogEvent], key_pattern: str) -> Iterator[Wi
     pattern = re.compile(key_pattern)
     sessions: dict[str, Window] = {}
     for event in events:
-        for key in {m.group(0) for m in pattern.finditer(event.message)}:
+        # dict, not set: drops repeats but keeps line order, so new sessions open in order
+        for key in dict.fromkeys(m.group(0) for m in pattern.finditer(event.message)):
             window = sessions.get(key)
             if window is None:
                 window = sessions[key] = Window(key=key)

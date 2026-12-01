@@ -1,7 +1,7 @@
 """Unsupervised anomaly detectors behind one interface: fit / score / predict / save / load.
 
 All of them score feature matrices from ``FeatureSpace`` (higher = more anomalous) and
-share the same thresholding: a quantile of scores on held-out training windows, so no
+share the same thresholding: a quantile of out-of-fold scores on training windows, so no
 labels are needed. Counts are log-scaled first, because a jump from 0 to 5 matters more
 than one from 500 to 505.
 """
@@ -29,7 +29,7 @@ class Detector(ABC):
 
     def __init__(self) -> None:
         self.threshold: float | None = None
-        self.median_: float | None = None  # typical score of held-out normal windows
+        self.median_: float | None = None  # typical out-of-fold score of training windows
 
     @abstractmethod
     def fit(self, X: Matrix) -> Self:
@@ -40,8 +40,11 @@ class Detector(ABC):
         """Anomaly score per row; higher is more unusual."""
 
     def calibrate(self, X: Matrix, quantile: float) -> float:
-        """Set the alarm threshold to the ``quantile`` of scores on held-out normal windows."""
-        scores = self.score(X)
+        """Set the alarm threshold from normal windows this model was *not* fitted on."""
+        return self.set_threshold(self.score(X), quantile)
+
+    def set_threshold(self, scores: Scores, quantile: float) -> float:
+        """Threshold = ``quantile`` of out-of-sample scores of normal windows."""
         self.threshold = float(np.quantile(scores, quantile))
         self.median_ = float(np.median(scores))
         return self.threshold
@@ -114,11 +117,18 @@ class PCADetector(Detector):
         scaled = np.log1p(X)
         self.scaler = StandardScaler().fit(scaled)
         scaled = self.scaler.transform(scaled)
-        self.pca = PCA(n_components=self.variance, svd_solver="full").fit(scaled)
+        # Identical training windows (normal HDFS blocks often are) leave no variance to
+        # project onto: with zero components the reconstruction is the mean itself.
+        varies = scaled.var(axis=0).sum() > 1e-12  # centring leaves ~1e-17 noise, not variance
+        self.pca = (
+            PCA(n_components=self.variance, svd_solver="full").fit(scaled) if varies else None
+        )
         return self
 
     def score(self, X: Matrix) -> Scores:
         scaled = self.scaler.transform(np.log1p(X))
+        if self.pca is None:
+            return np.asarray((scaled**2).sum(axis=1), dtype=np.float64)
         rebuilt = self.pca.inverse_transform(self.pca.transform(scaled))
         return np.asarray(((scaled - rebuilt) ** 2).sum(axis=1), dtype=np.float64)
 

@@ -1,31 +1,46 @@
 """LogPulse command-line interface.
 
 Commands stay thin: parse arguments, call the library, render with Rich.
-Exit codes: 0 success, 2 usage / config / input errors.
+Exit codes: 0 success; 1 `analyze --fail-on LEVEL` and some window reached LEVEL;
+2 usage, config or input errors.
 """
 
+import io
 import logging
+import sys
+import threading
 import time
 from collections.abc import Iterator
 from importlib.metadata import version
 from pathlib import Path
-from typing import Annotated, NoReturn
+from typing import TYPE_CHECKING, Annotated, NoReturn
 
 import rich.progress
 import typer
 from pydantic import ValidationError
-from rich.console import Console
+from rich.console import Console, Group
 from rich.logging import RichHandler
 from rich.panel import Panel
 from rich.table import Table
 from rich.text import Text
 
-from logpulse.config import Config, ConfigError, ModelConfig, load_config
-from logpulse.parsing.formats import BUILTIN_FORMATS
+from logpulse.config import Config, ConfigError, ModelConfig, WindowConfig, load_config
+from logpulse.parsing.formats import BUILTIN_FORMATS, LineParser, get_parser
 from logpulse.parsing.reader import decode_lines, iter_events, resolve_parser
 from logpulse.parsing.templates import TemplateMiner
-from logpulse.schema import Level, LogEvent, ParseStats
+from logpulse.schema import (
+    RISK_ORDER,
+    AnalysisResult,
+    Level,
+    LogEvent,
+    ParseStats,
+    RiskLevel,
+    WindowReport,
+)
 from logpulse.windows import make_windows
+
+if TYPE_CHECKING:
+    from logpulse.pipeline import ModelBundle
 
 app = typer.Typer(
     help="Find unusual stretches of log activity and explain why they look risky.",
@@ -45,6 +60,17 @@ LEVEL_STYLES = {
     Level.UNKNOWN: "dim",
 }
 
+RISK_STYLES = {
+    RiskLevel.LOW: "green",
+    RiskLevel.MODERATE: "yellow",
+    RiskLevel.HIGH: "dark_orange",
+    RiskLevel.CRITICAL: "bold red",
+}
+HONESTY = (
+    "LogPulse flags unusual activity and scores risk with transparent rules; it does not "
+    "predict failures. Related events are potential contributing factors, not root causes."
+)
+
 ConfigOption = Annotated[
     Path | None,
     typer.Option("--config", "-c", exists=True, dir_okay=False, help="YAML config file."),
@@ -52,6 +78,23 @@ ConfigOption = Annotated[
 FormatOption = Annotated[
     str,
     typer.Option("--format", "-f", help=f"auto, {FORMAT_NAMES}, or a custom format name."),
+]
+ModelOption = Annotated[
+    Path,
+    typer.Option(
+        "--model-path", "-m", exists=True, dir_okay=False, help="Model saved by `logpulse train`."
+    ),
+]
+ModelFormatOption = Annotated[
+    str,
+    typer.Option("--format", "-f", help="Log format; default: the one the model was trained on."),
+]
+WindowOption = Annotated[
+    int | None,
+    typer.Option(min=1, help="Window size in seconds (default: as trained; others uncalibrated)."),
+]
+ThresholdOption = Annotated[
+    float | None, typer.Option(help="Override the model's alarm threshold.")
 ]
 
 
@@ -92,6 +135,11 @@ def main(
     ] = False,
 ) -> None:
     """LogPulse: log anomaly detection with explainable risk scores."""
+    # Log text can hold characters the console encoding can't show (cp1252 on Windows):
+    # print a replacement character instead of crashing.
+    for stream in (sys.stdout, sys.stderr):
+        if isinstance(stream, io.TextIOWrapper):
+            stream.reconfigure(errors="replace")
     logging.basicConfig(
         level=logging.DEBUG if verbose else logging.WARNING,
         format="%(message)s",
@@ -279,7 +327,8 @@ def benchmark(
             f"({result.test_anomaly_rate:.1%} anomalous)"
         ),
     )
-    for column in ("Detector", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC", "ms/window"):
+    columns = ("Detector", "Precision", "Recall", "F1", "ROC-AUC", "PR-AUC", "Oracle F1*")
+    for column in (*columns, "ms/window"):
         table.add_column(column, justify="left" if column == "Detector" else "right")
     for m in result.metrics:
         table.add_row(
@@ -289,10 +338,303 @@ def benchmark(
             f"{m.f1:.3f}",
             "n/a" if m.roc_auc is None else f"{m.roc_auc:.3f}",
             "n/a" if m.pr_auc is None else f"{m.pr_auc:.3f}",
+            "n/a" if m.best_f1_oracle is None else f"{m.best_f1_oracle:.3f}",
             f"{m.latency_ms_p50:.1f} (p95 {m.latency_ms_p95:.1f})",
         )
+    table.caption = (
+        f"{table.caption}\n* threshold picked with the test labels: reference only, not achievable"
+    )
     console.print(table)
     console.print(Text(f"Saved to {results_dir / 'benchmarks.json'} and benchmarks.md"))
+
+
+def _prepare(
+    path: Path, model_path: Path, fmt: str, config_path: Path | None, window: int | None
+) -> tuple["ModelBundle", Config, LineParser]:
+    """Load a model and work out the settings and parser for scoring new logs with it."""
+    from logpulse import pipeline
+
+    try:
+        bundle = pipeline.load_bundle(model_path)
+    except Exception as e:  # unpickling fails in many ways; all mean "not a usable model"
+        _fail(f"cannot load model {model_path}: {e}")
+    config = _load_config(config_path) if config_path else bundle.config
+    if window is not None and window != bundle.config.windows.size_seconds:
+        trained = pipeline.describe_windows(bundle.config.windows)
+        try:
+            bundle.config.windows = WindowConfig.model_validate(
+                {**bundle.config.windows.model_dump(), "size_seconds": window}
+            )
+        except ValidationError as e:
+            _fail(f"--window {window}: {e.errors()[0]['msg']}")
+        err_console.print(
+            Text(
+                f"warning: the model was trained on {trained}; "
+                f"scores for {window} s windows are not calibrated",
+                style="yellow",
+            )
+        )
+    name = bundle.format if fmt == "model" else fmt
+    try:
+        parser = (
+            resolve_parser(path, "auto", bundle.config.parsing)[0]
+            if name == "auto"
+            else get_parser(name, bundle.config.parsing)
+        )
+    except (ValueError, OSError) as e:
+        _fail(str(e))
+    return bundle, config, parser
+
+
+def _run_analysis(
+    path: Path,
+    model_path: Path,
+    fmt: str,
+    config_path: Path | None,
+    window: int | None,
+    threshold: float | None,
+) -> AnalysisResult:
+    from logpulse import analysis
+
+    bundle, config, parser = _prepare(path, model_path, fmt, config_path, window)
+    return analysis.analyze(_progress_lines(path), path.name, parser, bundle, config, threshold)
+
+
+def _risk_option(value: str | None) -> RiskLevel | None:
+    if value is None:
+        return None
+    try:
+        return RiskLevel(value.upper())
+    except ValueError:
+        _fail(f"unknown level {value!r}: choose MODERATE, HIGH or CRITICAL")
+
+
+@app.command()
+def analyze(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Log file to analyse.")],
+    model_path: ModelOption,
+    fmt: ModelFormatOption = "model",
+    window: WindowOption = None,
+    threshold: ThresholdOption = None,
+    output: Annotated[str, typer.Option("--output", "-o", help="table or json.")] = "table",
+    top: Annotated[int, typer.Option(min=1, help="How many risky windows to list.")] = 5,
+    fail_on: Annotated[
+        str | None,
+        typer.Option(help="Exit with code 1 if a window reaches this level (for scripts/CI)."),
+    ] = None,
+    config_path: ConfigOption = None,
+) -> None:
+    """Score a log with a trained model: overall risk, the riskiest windows, and why."""
+    if output not in ("table", "json"):
+        _fail(f"--output must be table or json, not {output!r}")
+    fail_level = _risk_option(fail_on)
+    result = _run_analysis(path, model_path, fmt, config_path, window, threshold)
+    if output == "json":
+        typer.echo(result.model_dump_json(indent=2))
+    else:
+        _print_analysis(result, top)
+    if fail_level is not None and any(
+        RISK_ORDER.index(w.risk.level) >= RISK_ORDER.index(fail_level) for w in result.windows
+    ):
+        raise typer.Exit(code=1)
+
+
+@app.command()
+def report(
+    path: Annotated[Path, typer.Argument(exists=True, dir_okay=False, help="Log file to analyse.")],
+    model_path: ModelOption,
+    output: Annotated[
+        Path, typer.Option("--output", "-o", help="report.html, report.md or report.json.")
+    ] = Path("report.html"),
+    fmt: ModelFormatOption = "model",
+    window: WindowOption = None,
+    threshold: ThresholdOption = None,
+    config_path: ConfigOption = None,
+) -> None:
+    """Analyse a log and write a full report: self-contained HTML with charts, Markdown or JSON."""
+    from logpulse.report import write_report
+
+    if output.suffix.lower() not in (".html", ".md", ".json"):
+        _fail("--output must end in .html, .md or .json")
+    result = _run_analysis(path, model_path, fmt, config_path, window, threshold)
+    write_report(result, output)
+    peak = max(result.windows, key=lambda w: w.risk.score, default=None)
+    summary = f"peak risk {peak.risk.score}/100 {peak.risk.level}" if peak else "no windows"
+    console.print(Text(f"Report written to {output}: {len(result.windows):,} windows, {summary}."))
+
+
+@app.command()
+def watch(
+    path: Annotated[
+        Path, typer.Argument(dir_okay=False, help="Log file to follow; it may not exist yet.")
+    ],
+    model_path: ModelOption,
+    fmt: ModelFormatOption = "model",
+    from_start: Annotated[
+        bool, typer.Option("--from-start", help="Score what's already in the file first.")
+    ] = False,
+    config_path: ConfigOption = None,
+) -> None:
+    """Follow a growing log (like tail -f) and alert on risky windows. Stop with Ctrl+C."""
+    from logpulse import analysis, pipeline
+    from logpulse.watch import AlertGate, follow
+
+    bundle, config, parser = _prepare(path, model_path, fmt, config_path, window=None)
+    if bundle.config.windows.mode == "session":
+        _fail("watch needs a model trained on time windows: sessions only end with the input")
+    analyzer = analysis.Analyzer(bundle, config)
+    gate = AlertGate(config.watch.cooldown_seconds)
+    alert_from = RISK_ORDER.index(RiskLevel(config.watch.alert_level))
+    stats = ParseStats()
+    stop = threading.Event()
+    lines = follow(path, poll_seconds=config.watch.poll_seconds, from_start=from_start, stop=stop)
+    events = pipeline.mine_events(
+        lines,
+        parser,
+        analyzer.miner,
+        stats,
+        source=path.name,
+        max_continuation=bundle.config.parsing.multiline_max_lines,
+    )
+    console.print(
+        Text(
+            f"Watching {path} with {bundle.detector.name} on "
+            f"{pipeline.describe_windows(bundle.config.windows)}; alerting at "
+            f"{config.watch.alert_level} and above. Ctrl+C to stop.",
+            style="bold",
+        )
+    )
+    scored = alerts = 0
+    try:
+        for window in make_windows(events, bundle.config.windows):
+            scored += 1
+            result = analyzer.report(window)
+            if RISK_ORDER.index(result.risk.level) >= alert_from and gate.allow(
+                _alert_key(result), result.risk.level
+            ):
+                alerts += 1
+                console.print(_alert(result))
+    except KeyboardInterrupt:
+        pass  # Ctrl+C is the normal way to stop watching
+    finally:
+        stop.set()
+    console.print(
+        Text(
+            f"Stopped: {scored:,} windows scored, {alerts:,} alerts, "
+            f"{stats.malformed:,} malformed lines skipped."
+        )
+    )
+
+
+def _when(w: WindowReport) -> str:
+    if w.start is None or w.end is None:
+        return w.key
+    span = f"{w.start:%Y-%m-%d %H:%M:%S} to {w.end:%H:%M:%S}"
+    return span if w.key.startswith(str(w.start.year)) else f"{w.key} ({span})"
+
+
+def _print_analysis(result: AnalysisResult, top: int) -> None:
+    ranked = sorted(result.windows, key=lambda w: w.risk.score, reverse=True)
+    counts = dict.fromkeys(RISK_ORDER, 0)
+    for w in result.windows:
+        counts[w.risk.level] += 1
+    grid = Table.grid(padding=(0, 2))
+    grid.add_column(style="bold")
+    grid.add_column()
+    grid.add_row("File", Text(result.source))
+    grid.add_row(
+        "Model", f"{result.detector}, threshold {result.threshold:.4g}; {result.windowing}"
+    )
+    grid.add_row(
+        "Events", f"{result.parse.events:,} ({result.parse.malformed:,} malformed lines skipped)"
+    )
+    anomalous = sum(w.is_anomaly for w in result.windows)
+    grid.add_row("Windows", f"{len(result.windows):,} scored, {anomalous:,} anomalous")
+    grid.add_row(
+        "Risk levels",
+        Text.assemble(*((f"{lvl} {counts[lvl]}   ", RISK_STYLES[lvl]) for lvl in RISK_ORDER)),
+    )
+    if ranked:
+        peak = ranked[0]
+        grid.add_row(
+            "Peak risk",
+            Text.assemble(
+                (f"{peak.risk.score}/100 {peak.risk.level}", RISK_STYLES[peak.risk.level]),
+                f"  {_when(peak)}",
+            ),
+        )
+    console.print(Panel(grid, title="Analysis", expand=False))
+
+    risky = [w for w in ranked if w.risk.level is not RiskLevel.LOW][:top]
+    if not risky:
+        console.print(Text("No window rose above LOW risk.", style="green"))
+    else:
+        table = Table(title=f"Riskiest windows (top {len(risky)})", title_justify="left")
+        for column in ("Window", "Risk", "Level", "Anomaly", "Errors", "Main signals"):
+            table.add_column(column)
+        for w in risky:
+            signals = ", ".join(f"{c.signal} +{c.points:g}" for c in w.risk.breakdown if c.points)
+            table.add_row(
+                Text(_when(w)),
+                str(w.risk.score),
+                Text(w.risk.level, style=RISK_STYLES[w.risk.level]),
+                "yes" if w.is_anomaly else "no",
+                f"{w.errors}/{w.total}",
+                Text(signals),
+            )
+        console.print(table)
+        console.print(Panel(_details(risky[0]), title=f"Riskiest window: {_when(risky[0])}"))
+    console.print(Text(HONESTY, style="dim"))
+
+
+def _details(w: WindowReport) -> Group:
+    why = Table(title="Why this score", title_justify="left")
+    for column in ("Signal", "Points", "Detail"):
+        why.add_column(column)
+    for c in w.risk.breakdown:
+        if c.points:
+            why.add_row(c.signal, f"{c.points:g} / {c.max_points:g}", Text(c.detail))
+    parts: list[Table | Text] = [why]
+    e = w.explanation
+    if e is not None and e.top_templates:
+        unusual = Table(title="Most unusual templates", title_justify="left")
+        for column in ("Template", "Count", "Expected"):
+            unusual.add_column(column)
+        for d in e.top_templates:
+            label = Text(d.template).append("  (never seen in training)" if d.unseen else "")
+            unusual.add_row(label, str(d.count), f"{d.expected:.1f}")
+        parts.append(unusual)
+    if e is not None and e.related_events:
+        related = Table(title="Potential contributing factors", title_justify="left")
+        for column in ("When", "Time", "Level", "Service", "Message"):
+            related.add_column(column)
+        for ev in e.related_events[:5]:
+            related.add_row(
+                ev.when,
+                f"{ev.timestamp:%H:%M:%S}" if ev.timestamp else "-",
+                Text(ev.level, style=LEVEL_STYLES[ev.level]),
+                Text(ev.service or "-"),
+                Text(ev.message),
+            )
+        parts.append(related)
+    if e is not None and e.recommendations:
+        parts.append(Text("Suggestions:\n" + "\n".join(f"  - {s}" for s in e.recommendations)))
+    return Group(*parts)
+
+
+def _alert_key(report: WindowReport) -> str:
+    """Alerts about the same leading template count as "the same thing" for the cooldown."""
+    top = report.explanation.top_templates if report.explanation else []
+    return f"template:{top[0].template_id}" if top else "window"
+
+
+def _alert(report: WindowReport) -> Panel:
+    level = report.risk.level
+    return Panel(
+        _details(report),
+        title=f"{level} {report.risk.score}/100: {_when(report)}",
+        border_style=RISK_STYLES[level],
+    )
 
 
 def _summary(

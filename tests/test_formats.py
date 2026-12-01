@@ -6,6 +6,7 @@ from logpulse.config import FormatSpec, ParsingConfig
 from logpulse.parsing.formats import (
     Fields,
     FormatDetectionError,
+    all_parsers,
     detect_format,
     get_parser,
     normalize_level,
@@ -180,6 +181,10 @@ def test_json_edge_cases() -> None:
         ("SEVERE", None, "", Level.ERROR),
         ("FAILURE", None, "", Level.CRITICAL),
         ("chatty", None, "", Level.UNKNOWN),
+        ("Information", None, "", Level.INFO),
+        ("50", None, "", Level.ERROR),  # pino numeric levels
+        ("chatty", None, "Failed password for root", Level.ERROR),  # unknown -> keywords
+        (None, "\u00b2", "", Level.UNKNOWN),  # "²".isdigit() but int("²") raises
         (None, "200", "", Level.INFO),
         (None, "404", "", Level.WARN),
         (None, None, "Kernel panic - not syncing", Level.CRITICAL),
@@ -222,3 +227,6 @@ def test_custom_format_is_detected_and_can_shadow_a_builtin() -> None:
 
     shadow = ParsingConfig(custom_formats=[custom.model_copy(update={"name": "hdfs"})])
     assert get_parser("hdfs", shadow).parse(CASES["hdfs"][0]) is None
+    assert [p.name for p in all_parsers(shadow)].count("hdfs") == 1
+    with pytest.raises(FormatDetectionError):  # the shadowed built-in can't win detection
+        detect_format([CASES["hdfs"][0]], shadow)

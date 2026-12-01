@@ -150,13 +150,14 @@ def _strptime(text: str, fmt: str) -> datetime:
 
 # --- levels ---------------------------------------------------------------------------
 
+# Numbers are pino / bunyan levels (10 trace ... 60 fatal); "INFORMATION" is .NET.
 _LEVEL_NAMES: dict[str, Level] = {
-    **dict.fromkeys(("TRACE", "DEBUG", "FINE", "FINER", "FINEST"), Level.DEBUG),
-    **dict.fromkeys(("INFO", "NOTICE"), Level.INFO),
-    **dict.fromkeys(("WARN", "WARNING"), Level.WARN),
-    **dict.fromkeys(("ERROR", "ERR", "SEVERE"), Level.ERROR),
+    **dict.fromkeys(("TRACE", "DEBUG", "FINE", "FINER", "FINEST", "10", "20"), Level.DEBUG),
+    **dict.fromkeys(("INFO", "INFORMATION", "NOTICE", "30"), Level.INFO),
+    **dict.fromkeys(("WARN", "WARNING", "40"), Level.WARN),
+    **dict.fromkeys(("ERROR", "ERR", "SEVERE", "50"), Level.ERROR),
     **dict.fromkeys(
-        ("CRITICAL", "CRIT", "FATAL", "FAILURE", "ALERT", "EMERG", "PANIC"), Level.CRITICAL
+        ("CRITICAL", "CRIT", "FATAL", "FAILURE", "ALERT", "EMERG", "PANIC", "60"), Level.CRITICAL
     ),
 }
 _LEVEL_KEYWORDS = (
@@ -169,12 +170,14 @@ _LEVEL_KEYWORDS = (
 def normalize_level(raw: str | None, status: str | None, message: str) -> Level:
     """Map a format's level text onto ``Level``.
 
-    Formats without a level field fall back to the HTTP status (access logs) or, failing
-    that, a coarse keyword guess on the message; no keyword means UNKNOWN, not INFO.
+    Without a recognised level, fall back to the HTTP status (access logs) or, failing that,
+    a coarse keyword guess on the message; no keyword means UNKNOWN, not INFO.
     """
-    if raw:
-        return _LEVEL_NAMES.get(raw.upper(), Level.UNKNOWN)
-    if status and status.isdigit():
+    if raw and raw.upper() in _LEVEL_NAMES:
+        return _LEVEL_NAMES[raw.upper()]
+    # isdecimal, not isdigit: "²" is a digit that int() rejects, and one bad line must
+    # never crash the parser.
+    if status and len(status) == 3 and status.isdecimal():
         code = int(status)
         return Level.ERROR if code >= 500 else Level.WARN if code >= 400 else Level.INFO
     for pattern, level in _LEVEL_KEYWORDS:
@@ -293,10 +296,15 @@ def _json_timestamp(value: Any) -> datetime | None:
 
 
 def all_parsers(config: ParsingConfig) -> list[LineParser]:
-    """Custom formats first (they win detection ties and shadow built-ins), then built-ins."""
-    specs = [*config.custom_formats, *BUILTIN_FORMATS]
+    """Custom formats first (they win detection ties), then the built-ins they don't replace."""
+    custom = {spec.name for spec in config.custom_formats}
+    specs = [
+        *config.custom_formats,
+        *(spec for spec in BUILTIN_FORMATS if spec.name not in custom),
+    ]
     parsers: list[LineParser] = [RegexParser(spec, config.default_year) for spec in specs]
-    parsers.append(JsonParser())
+    if "json" not in custom:
+        parsers.append(JsonParser())
     return parsers
 
 

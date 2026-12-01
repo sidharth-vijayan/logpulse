@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections import deque
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
+from statistics import median
 
 import numpy as np
 from numpy.typing import NDArray
@@ -26,7 +27,9 @@ STAT_COLUMNS = (
     "warning_ratio",
     "unique_templates",
     "unseen_templates",
-    "burst",  # window volume / mean volume of the previous BURST_LOOKBACK windows
+    # window volume / median volume of the previous BURST_LOOKBACK windows (median, so one
+    # incident doesn't make the next ten normal windows look like a traffic drop)
+    "burst",
 )
 BURST_LOOKBACK = 10
 
@@ -63,7 +66,7 @@ class FeatureSpace:
                 else:
                     matrix[row, col] = count
             total = max(window.total, 1)
-            baseline = sum(recent) / len(recent) if recent else total
+            baseline = max(median(recent), 1) if recent else total
             matrix[row, n_templates:] = (
                 window.total,
                 window.errors,

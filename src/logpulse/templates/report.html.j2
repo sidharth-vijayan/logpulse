@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LogPulse report: {{ r.source }}</title>
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff; --fg: #1f2328; --muted: #59636e; --line: #d1d9e0; --panel: #f6f8fa;
+  --low: #1a7f37; --moderate: #bf8700; --high: #c4420c; --critical: #cf222e;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #0d1117; --fg: #e6edf3; --muted: #9198a1; --line: #3d444d; --panel: #151b23; }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--fg);
+  font: 14px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1040px; margin: 0 auto; padding: 32px 16px 48px; }
+h1 { font-size: 24px; margin: 0; }
+h2 { font-size: 18px; margin: 36px 0 12px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+h3 { font-size: 16px; margin: 0 0 4px; }
+h4 { font-size: 12px; margin: 18px 0 6px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+p { margin: 0 0 8px; }
+ul { margin: 0; padding-left: 20px; }
+code { font: 12.5px/1.45 ui-monospace, SFMono-Regular, Consolas, "Liberation Mono", monospace; overflow-wrap: anywhere; }
+.muted { color: var(--muted); }
+.note { margin-top: 16px; padding: 10px 14px; border-left: 3px solid var(--muted); background: var(--panel); }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0; }
+dt { color: var(--muted); }
+dd { margin: 0; overflow-wrap: anywhere; }
+.LOW { --c: var(--low); }
+.MODERATE { --c: var(--moderate); --on: #1f2328; }
+.HIGH { --c: var(--high); }
+.CRITICAL { --c: var(--critical); }
+.err { --c: var(--critical); }
+.warn { --c: var(--moderate); }
+.badge { display: inline-block; padding: 1px 8px; border-radius: 10px; background: var(--c); color: var(--on, #fff); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.tile { padding: 10px 14px; border: 1px solid var(--line); border-left: 5px solid var(--c); border-radius: 6px; }
+.tile b { display: block; font-size: 24px; line-height: 1.2; }
+figure { margin: 0 0 8px; overflow-x: auto; }
+figcaption { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.chart { display: block; width: 100%; min-width: 520px; height: auto; }
+.chart rect { fill: var(--c); }
+.chart .band { opacity: .12; }
+.chart text { font-size: 11px; fill: var(--muted); }
+.chart line { stroke: var(--line); }
+.key { display: inline-block; width: 10px; height: 10px; border-radius: 2px; background: var(--c); vertical-align: -1px; }
+article { border: 1px solid var(--line); border-radius: 8px; padding: 16px; margin-bottom: 16px; }
+.scroll { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { text-align: left; padding: 5px 12px 5px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 12px; font-weight: 600; color: var(--muted); }
+.n { text-align: right; white-space: nowrap; }
+.nowrap { white-space: nowrap; }
+.tag { font-size: 11px; padding: 0 6px; border: 1px solid var(--high); border-radius: 8px; white-space: nowrap; }
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>LogPulse report</h1>
+<p class="muted">{{ r.source }} &middot; analysed {{ r.analyzed_at|dt }}</p>
+<p class="note">{{ disclaimer }}</p>
+</header>
+
+<h2>Summary</h2>
+<dl>
+<dt>Source</dt><dd>{{ r.source }} ({{ r.format }} format)</dd>
+<dt>Detector</dt><dd>{{ r.detector }}, anomaly threshold {{ r.threshold|num }}</dd>
+<dt>Windowing</dt><dd>{{ r.windowing }}</dd>
+<dt>Time span</dt><dd>{{ span }}</dd>
+<dt>Parsed</dt><dd>{{ r.parse.lines|num }} lines, {{ r.parse.events|num }} events, {{ r.parse.malformed|num }} malformed lines skipped</dd>
+<dt>Windows</dt><dd>{{ total|num }} analysed, {{ anomalous|num }} flagged anomalous</dd>
+<dt>Peak risk</dt><dd>{% if peak %}<span class="badge {{ peak.risk.level }}">{{ peak.risk.level }} {{ peak.risk.score }}</span> {{ peak|label }}{% else %}-{% endif %}</dd>
+</dl>
+
+<h2>Health</h2>
+<div class="tiles">
+{% for level, count in health %}
+<div class="tile {{ level }}"><b>{{ count|num }}</b>{{ level }}{% if total %} <span class="muted">&middot; {{ "%.1f%%"|format(100 * count / total) }}</span>{% endif %}</div>
+{% endfor %}
+</div>
+{% if total %}
+
+<h2>Risk over time</h2>
+<figure>
+{{ risk_chart(r.windows) }}
+<figcaption>Risk score (0-100) per window, in time order, coloured by level. Bands mark the default level thresholds {{ thresholds|join(" / ") }}.{% if per_bar > 1 %} Each bar is the riskiest of {{ per_bar }} consecutive windows.{% endif %}</figcaption>
+</figure>
+
+<h2>Errors and warnings</h2>
+<figure>
+{{ events_chart(r.windows) }}
+<figcaption><span class="key err"></span> errors and <span class="key warn"></span> warnings per window, in time order.{% if per_bar > 1 %} Each bar is the busiest of {{ per_bar }} consecutive windows.{% endif %}</figcaption>
+</figure>
+{% endif %}
+
+<h2>Top risky windows</h2>
+{% for w in top %}
+<article>
+<h3>{{ loop.index }}. <span class="badge {{ w.risk.level }}">{{ w.risk.level }} {{ w.risk.score }}</span> {{ w|label }}</h3>
+<p class="muted">{{ w.total|num }} events, {{ w.errors|num }} errors, {{ w.warnings|num }} warnings &middot; anomaly score {{ w.anomaly_score|num }}{% if w.is_anomaly %} (above the threshold: anomalous){% endif %}</p>
+<h4>Risk breakdown</h4>
+<div class="scroll"><table>
+<tr><th>Signal</th><th class="n">Points / max</th><th>Detail</th></tr>
+{% for s in w.risk.breakdown %}
+<tr><td>{{ s.signal }}</td><td class="n">{{ s.points|num }} / {{ s.max_points|num }}</td><td>{{ s.detail }}</td></tr>
+{% endfor %}
+</table></div>
+{% if w.explanation %}
+{% set x = w.explanation %}
+{% if x.top_templates %}
+<h4>Top deviating templates</h4>
+<div class="scroll"><table>
+<tr><th>Template</th><th class="n">Count</th><th class="n">Expected</th></tr>
+{% for t in x.top_templates %}
+<tr><td><code>{{ t.template }}</code></td><td class="n">{{ t.count|num }}</td><td class="n">{% if t.unseen %}<span class="tag">unseen in training</span>{% else %}{{ t.expected|num }}{% endif %}</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+{% if x.co_occurring %}
+<p class="muted">Usually appear alongside: {% for c in x.co_occurring %}<code>{{ c }}</code>{{ ", " if not loop.last }}{% endfor %}</p>
+{% endif %}
+{% if x.related_events %}
+<h4>Related events: potential contributing factors</h4>
+<div class="scroll"><table>
+<tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
+{% for e in x.related_events %}
+<tr><td class="nowrap">{{ e.timestamp|dt }}</td><td>{{ e.level }}</td><td>{{ e.service or "-" }}</td><td><code>{{ e.message }}</code></td><td>{{ e.when }}</td></tr>
+{% endfor %}
+</table></div>
+{% endif %}
+{% if x.services %}
+<h4>Services (warnings and errors in the window)</h4>
+<p>{% for name, n in x.services|dictsort(by="value", reverse=true) %}{{ name }} ({{ n|num }}){{ ", " if not loop.last }}{% endfor %}</p>
+{% endif %}
+{% if x.recommendations %}
+<h4>Recommendations</h4>
+<ul>
+{% for advice in x.recommendations %}
+<li>{{ advice }}</li>
+{% endfor %}
+</ul>
+{% endif %}
+{% endif %}
+</article>
+{% else %}
+<p class="muted">No windows to report.</p>
+{% endfor %}
+</main>
+</body>
+</html>
