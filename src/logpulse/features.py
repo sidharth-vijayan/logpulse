@@ -1,0 +1,78 @@
+"""Window -> feature vector.
+
+Columns: one count per template seen in training, then per-window statistics. Templates the
+training data never produced get no column of their own; they show up in
+``unseen_templates`` instead.
+"""
+
+from __future__ import annotations
+
+from collections import deque
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from logpulse.windows import Window
+
+Matrix = NDArray[np.float64]
+
+STAT_COLUMNS = (
+    "total",
+    "errors",
+    "warnings",
+    "error_ratio",
+    "warning_ratio",
+    "unique_templates",
+    "unseen_templates",
+    "burst",  # window volume / mean volume of the previous BURST_LOOKBACK windows
+)
+BURST_LOOKBACK = 10
+
+
+@dataclass(frozen=True)
+class FeatureSpace:
+    """The column layout learned from training windows."""
+
+    template_ids: tuple[int, ...]
+
+    @classmethod
+    def fit(cls, windows: Iterable[Window]) -> FeatureSpace:
+        seen: set[int] = set()
+        for window in windows:
+            seen.update(window.counts)
+        return cls(tuple(sorted(seen)))
+
+    @property
+    def columns(self) -> list[str]:
+        return [f"template_{t}" for t in self.template_ids] + list(STAT_COLUMNS)
+
+    def transform(self, windows: Sequence[Window]) -> Matrix:
+        """One row per window. Pass windows in time order: ``burst`` looks back along them."""
+        column = {template_id: i for i, template_id in enumerate(self.template_ids)}
+        n_templates = len(self.template_ids)
+        matrix = np.zeros((len(windows), n_templates + len(STAT_COLUMNS)))
+        recent: deque[int] = deque(maxlen=BURST_LOOKBACK)
+        for row, window in enumerate(windows):
+            unseen = 0
+            for template_id, count in window.counts.items():
+                col = column.get(template_id)
+                if col is None:
+                    unseen += 1
+                else:
+                    matrix[row, col] = count
+            total = max(window.total, 1)
+            baseline = sum(recent) / len(recent) if recent else total
+            matrix[row, n_templates:] = (
+                window.total,
+                window.errors,
+                window.warnings,
+                window.errors / total,
+                window.warnings / total,
+                len(window.counts),
+                unseen,
+                window.total / baseline,
+            )
+            recent.append(window.total)
+        return matrix
