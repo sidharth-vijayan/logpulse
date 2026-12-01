@@ -1,3 +1,5 @@
+import time
+
 from logpulse.config import ParsingConfig
 from logpulse.parsing.templates import TemplateMiner
 from logpulse.schema import Level, LogEvent
@@ -57,3 +59,25 @@ def test_state_round_trip_keeps_ids_and_keeps_learning() -> None:
     assert restored.add(event(RECEIVING[1])).template_id == original.template_id
     new = restored.add(event("Verification succeeded for blk_123"))
     assert new.template_id not in miner.templates()
+
+
+def test_numbers_and_ips_ending_a_sentence_are_masked() -> None:
+    miner = TemplateMiner(CONFIG)
+    assert miner.add(event("request took 5.")).template == "request took <NUM>."
+    assert miner.add(event("lost peer 10.0.0.1. retrying")).template == "lost peer <IP>. retrying"
+    assert miner.add(event("version 1.2.3 loaded")).template == "version 1.2.3 loaded"
+
+
+def test_trailing_whitespace_keeps_parameter_extraction_fast() -> None:
+    # Drain3's ^...$ parameter regex used to backtrack exponentially on trailing whitespace.
+    miner = TemplateMiner(CONFIG)
+
+    def message(tag: str) -> str:
+        return " ".join(f"c{i} {tag}{i}" for i in range(14)) + " end"
+
+    miner.add(event(message("x")))
+    miner.add(event(message("y")))
+    started = time.perf_counter()
+    parsed = miner.add(event(message("z") + "   "), with_params=True)
+    assert time.perf_counter() - started < 1
+    assert parsed.params == [f"z{i}" for i in range(14)]

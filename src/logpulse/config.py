@@ -7,6 +7,7 @@ same values, and a test keeps the two identical.
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -69,6 +70,20 @@ class FormatSpec(_Strict):
             raise ValueError("pattern needs a named group (?P<message>...)")
         return pattern
 
+    @field_validator("timestamp_format")
+    @classmethod
+    def _valid_timestamp_format(cls, fmt: str) -> str:
+        # A bad directive would otherwise only surface as every timestamp silently missing.
+        if fmt not in ("iso", "epoch"):
+            # Year-less formats get a year prefixed when parsing (see make_timestamp_parser).
+            full = fmt if "%Y" in fmt or "%y" in fmt else f"%Y {fmt}"
+            sample = datetime(2001, 2, 3, 4, 5, 6, 7000, tzinfo=UTC)
+            try:
+                datetime.strptime(sample.strftime(full), full)
+            except ValueError as e:
+                raise ValueError(f"invalid timestamp_format {fmt!r}: {e}") from e
+        return fmt
+
 
 class DrainConfig(_Strict):
     """Drain3 template-miner settings (see docs/DECISIONS.md)."""
@@ -83,10 +98,10 @@ class DrainConfig(_Strict):
 DEFAULT_MASKING = (
     MaskRule(mask="BLK", pattern=r"blk_-?\d+"),
     MaskRule(mask="UUID", pattern=r"\b[0-9a-fA-F]{8}-(?:[0-9a-fA-F]{4}-){3}[0-9a-fA-F]{12}\b"),
-    MaskRule(mask="IP", pattern=r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?![\d.])"),
+    MaskRule(mask="IP", pattern=r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?::\d{1,5})?(?!\d|\.\d)"),
     MaskRule(mask="HEX", pattern=r"\b0[xX][0-9a-fA-F]+\b"),
     MaskRule(mask="PATH", pattern=r"(?<![\w/])(?:/[\w.\-]+){2,}/?"),
-    MaskRule(mask="NUM", pattern=r"(?<![\w.])[-+]?\d+(?:\.\d+)?(?![\w.])"),
+    MaskRule(mask="NUM", pattern=r"(?<![\w.])[-+]?\d+(?:\.\d+)?(?!\w|\.\d)"),
 )
 
 
@@ -94,7 +109,7 @@ class ParsingConfig(_Strict):
     detect_sample_lines: int = Field(200, ge=1)
     detect_min_match: float = Field(0.5, gt=0, le=1)
     multiline_max_lines: int = Field(200, ge=0)
-    default_year: int | None = Field(None, ge=1)
+    default_year: int | None = Field(None, ge=1000, le=9999)
     drain: DrainConfig = Field(default_factory=DrainConfig)
     masking: list[MaskRule] = Field(default_factory=lambda: list(DEFAULT_MASKING))
     custom_formats: list[FormatSpec] = Field(default_factory=list)
@@ -122,8 +137,8 @@ class WindowConfig(_Strict):
 
 
 class ModelConfig(_Strict):
-    detector: Literal["zscore", "iforest", "pca"] = "iforest"
-    # Threshold = this quantile of scores on held-out training windows, i.e. the share of
+    detector: Literal["zscore", "iforest", "pca"] = "pca"
+    # Threshold = this quantile of out-of-fold scores on training windows, i.e. the share of
     # normal-looking windows allowed to score below it (0.99 -> ~1% false alarms on normal data).
     threshold_quantile: float = Field(0.99, gt=0, lt=1)
 
@@ -189,7 +204,7 @@ class Recommendation(_Strict):
 
 DEFAULT_RECOMMENDATIONS = (
     Recommendation(
-        pattern=r"(?i)(?=.*\b(?:db|database|sql|jdbc|postgres|mysql|pool)\b)(?=.*\btime(?:d[ -]?out|out)\b)",
+        pattern=r"(?i)^(?=.*\b(?:db|database|sql|jdbc|postgres|mysql|pool)\b)(?=.*\btime(?:d[ -]?out|out)\b)",
         advice="Database timeouts: check database health, slow queries and the connection-pool size.",
     ),
     Recommendation(

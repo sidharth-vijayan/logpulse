@@ -44,6 +44,11 @@ def test_partial_file_keeps_other_defaults(tmp_path: Path) -> None:
             "parsing:\n  custom_formats:\n    - {name: x, pattern: '^(?P<msg>.*)$'}\n",
             "(?P<message>...)",
         ),
+        (
+            "parsing:\n  custom_formats:\n    - {name: x, pattern: '^(?P<message>.*)$', timestamp_format: '%Q'}\n",
+            "invalid timestamp_format '%Q'",
+        ),
+        ("parsing:\n  default_year: 26\n", "parsing.default_year"),
         ("- just\n- a list\n", "top level must be a mapping"),
         ("parsing: [unclosed\n", "cannot read"),
     ],

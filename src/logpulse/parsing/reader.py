@@ -5,6 +5,7 @@ Nothing here reads a whole file into memory, and no input line can raise.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Generator, Iterable, Iterator
 from pathlib import Path
 from typing import IO
@@ -15,6 +16,13 @@ from logpulse.schema import LogEvent, MalformedLine, ParseStats
 
 MAX_MALFORMED_EXAMPLES = 5
 MAX_EXAMPLE_CHARS = 300
+# C0/C1 control characters (tab and newline excepted) and lone surrogates: log text must not
+# be able to drive the terminal (ESC sequences) or crash an encoder when printed.
+_UNSAFE = re.compile("[\x00-\x08\x0b-\x1f\x7f-\x9f\ud800-\udfff]")
+
+
+def clean(text: str) -> str:
+    return text if text.isprintable() else _UNSAFE.sub("�", text)
 
 
 def decode_lines(stream: IO[bytes]) -> Iterator[str]:
@@ -80,7 +88,7 @@ def iter_events(
         else:
             stats.malformed += 1
             if len(stats.malformed_examples) < MAX_MALFORMED_EXAMPLES:
-                example = MalformedLine(line_no=line_no, text=line[:MAX_EXAMPLE_CHARS])
+                example = MalformedLine(line_no=line_no, text=clean(line[:MAX_EXAMPLE_CHARS]))
                 stats.malformed_examples.append(example)
     if start is not None:
         stats.events += 1
@@ -95,10 +103,10 @@ def _event(
         timestamp=fields.timestamp,
         source=source,
         level=fields.level,
-        message=fields.message + tail,
-        host=fields.host,
-        process=fields.process,
-        raw=line + tail,
+        message=clean(fields.message + tail),
+        host=None if fields.host is None else clean(fields.host),
+        process=None if fields.process is None else clean(fields.process),
+        raw=clean(line + tail),
         line_no=line_no,
         extra=fields.extra,
     )

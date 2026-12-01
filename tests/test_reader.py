@@ -101,3 +101,12 @@ def test_loghub_samples_parse_cleanly(sample: str, fmt: str) -> None:
     assert stats.malformed == 0
     assert len(events) == stats.lines - stats.blank
     assert all(e.timestamp is not None for e in events)
+
+
+def test_control_characters_and_surrogates_are_neutralised() -> None:
+    (parsed,), _ = parse([HDFS_LINE + " \x1b[31mred\x1b[0m \ud800"], "hdfs")
+    for text in (parsed.message, parsed.raw):
+        assert "\x1b" not in text and "\ud800" not in text
+        assert text.endswith(" \ufffd[31mred\ufffd[0m \ufffd")
+    _, stats = parse(["\x1b]0;pwned\x07 not a record"], "hdfs")
+    assert stats.malformed_examples[0].text == "\ufffd]0;pwned\ufffd not a record"

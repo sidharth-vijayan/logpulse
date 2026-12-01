@@ -44,7 +44,9 @@ class TemplateMiner:
         Only the first line counts, so a stack trace doesn't split one log statement into
         many templates. Parameter extraction is opt-in because it costs an extra regex match.
         """
-        first_line = event.message.partition("\n")[0]
+        # Stripped: with trailing whitespace Drain3's ^...$ parameter regex can't match and
+        # backtracks exponentially in the number of tokens.
+        first_line = event.message.partition("\n")[0].strip()
         result = self._miner.add_log_message(first_line)
         event.template_id = int(result["cluster_id"])
         event.template = str(result["template_mined"])
