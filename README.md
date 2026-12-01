@@ -97,6 +97,30 @@ python -I scripts/download_data.py
 
 Downloads LogHub's HDFS_v1 (187 MB zip) and BGL (57 MB zip) from Zenodo, verifies their MD5 checksums, extracts them into `data/` (about 2.8 GB in total, gitignored) and writes small labelled samples to `tests/data/`. Re-running skips finished work.
 
+## Benchmarks
+
+`logpulse benchmark` on the full LogHub datasets. Windows are split by time: detectors learn from the normal windows in the first 60% and are scored on the remaining 40%. Thresholds are set without labels (99th percentile of out-of-fold training scores), and test labels are used only to compute the metrics. Full protocol: [docs/DECISIONS.md](docs/DECISIONS.md) #13. Raw numbers: [results/benchmarks.json](results/benchmarks.json).
+
+**HDFS_v1**: 11,175,629 lines, 45 templates; one window per block (session); 333,878 normal training windows; 230,025 test windows (2.5% anomalous).
+
+| Detector | Precision | Recall | F1 | ROC-AUC | PR-AUC | Oracle F1* | ms/window |
+|---|---|---|---|---|---|---|---|
+| z-score | 0.957 | 0.352 | 0.515 | **0.999** | **0.964** | 0.929 | 0.01 |
+| Isolation Forest | 0.065 | 0.011 | 0.019 | 0.867 | 0.266 | 0.550 | 15.6 |
+| **PCA** (default) | **0.963** | **0.422** | **0.587** | 0.990 | 0.764 | 0.683 | 0.37 |
+
+**BGL**: 4,747,963 lines, 1,126 templates; 60-minute windows every 30 minutes; 3,460 normal training windows; 2,896 test windows (15.3% anomalous).
+
+| Detector | Precision | Recall | F1 | ROC-AUC | PR-AUC | Oracle F1* | ms/window |
+|---|---|---|---|---|---|---|---|
+| z-score | 0.000 | 0.000 | 0.000 | 0.856 | 0.595 | 0.609 | 0.02 |
+| Isolation Forest | 0.667 | 0.014 | 0.027 | 0.874 | 0.462 | 0.579 | 13.8 |
+| **PCA** (default) | **1.000** | **0.454** | **0.624** | **0.949** | **0.813** | 0.720 | 0.33 |
+
+\* Best F1 over all thresholds, picked with the test labels. Reference only: a real deployment can't do this.
+
+Reading the numbers: with thresholds set without labels, PCA has the best F1 on both datasets. It is conservative: when it alarms it is almost always right (precision 0.96-1.00), but it catches 42-45% of anomalous windows. The z-score baseline ranks HDFS blocks best (ROC-AUC 0.999, oracle F1 0.929), so there its threshold, not its ranking, is the weak point. On BGL its threshold never fires. Isolation Forest is weak on both, because it can't score values beyond its training range. See DECISIONS #12. Closing the gap between F1 and oracle F1 (threshold placement) is the clearest room for improvement. Measured on Windows 11, Python 3.14, scikit-learn 1.9.1; latency is featurise + score for one window.
+
 ## Limitations
 
 - **Anomaly detection, not failure prediction.** An unusual window is not necessarily a failing system, and a failure that looks like normal traffic won't be flagged. Contributing factors are correlations in time, not causes.
