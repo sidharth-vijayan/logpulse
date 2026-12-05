@@ -83,7 +83,7 @@ class ZScoreDetector(Detector):
         return np.asarray((np.log1p(X) - self.mean_) / self.std_, dtype=np.float64)
 
     def score(self, X: Matrix) -> Scores:
-        return np.abs(self.zscores(X)).max(axis=1)
+        return np.asarray(np.abs(self.zscores(X)).max(axis=1), dtype=np.float64)
 
 
 class IsolationForestDetector(Detector):
