@@ -131,7 +131,7 @@ The benchmark above scores the detectors alone. To check the whole `train` → `
 | risk ≥ MODERATE | 0.623 | 0.786 | 0.695 |
 | risk ≥ HIGH | 0.698 | 0.031 | 0.060 |
 
-The detector alone barely tracks the labels in this setting, because training data that contains incidents teaches it that they are normal. The rule-based signals (error rate against the training baseline, critical events, repeated failures, unseen templates) carry most of the risk score's value. HIGH and CRITICAL are rare and mostly right; MODERATE is the useful "look here" level. Training and analysis took about 4 and 3.5 minutes for 2.8M and 1.9M lines. Details: docs/DECISIONS.md #21.
+The detector alone barely tracks the labels in this setting, because training data that contains incidents teaches it that they are normal. The rule-based signals (error rate against the training baseline, critical events, repeated failures, unseen templates) carry most of the risk score's value. With the benchmark's 60-minute windows every 30 minutes instead, risk ≥ MODERATE gets precision 0.731, recall 0.703, F1 0.717, so the result doesn't hinge on the window size. HIGH and CRITICAL are rare and mostly right; MODERATE is the useful "look here" level. Training and analysis took about 4 and 3.5 minutes for 2.8M and 1.9M lines. Details: docs/DECISIONS.md #21.
 
 ## Limitations
 
