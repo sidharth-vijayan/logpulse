@@ -248,3 +248,16 @@ An independent review of the week 1-3 code found bugs that were then reproduced 
 - **Wrong results:** `took 5.` and `peer 10.0.0.1.` (a number or IP ending a sentence) were not masked. A single future-dated timestamp swallowed every later event into one window: a jump back of more than max(window, 1 hour) now restarts windowing. Custom formats named like a built-in now replace it in detection too. More level names are understood (`Information`, pino's numeric levels).
 - **Security:** `analyze`, `report` and `watch` require `--model-path`. Models are pickles, so one is never loaded implicitly from the current directory.
 - **Config:** `default_year` must have four digits, and a custom `timestamp_format` is checked when the config loads instead of silently yielding no timestamps.
+
+---
+
+## 21. Real-data validation of analyze, report and watch (2026-12-06)
+
+**Done:** default-settings models trained on the first 60% of BGL (2.8M lines, incidents included) and of the first 3M HDFS lines, then `analyze` and `report` run on the rest. Ground truth came from LogHub's labels: a BGL window counts as labelled if any of its lines is, and an HDFS session if its block is.
+
+**Findings:**
+- **BGL, risk score vs labels:** risk ≥ MODERATE had precision 0.62, recall 0.79, F1 0.70. The detector's own alarm had F1 0.02, because it was trained on data containing the incidents. The transparent rules do most of the work, which supports making the score from several signals (#16) rather than from the detector alone.
+- **HDFS sessions on a slice:** every one of the 34,175 blocks that crossed the cut between training and analysis lines was flagged, while only 0.6% of the blocks starting after it were. Half-sessions look anomalous, and their counterparts at the end of the training slice inflate the threshold. Not a code bug, but a limit of session mode: now in the README.
+- **Fixed:** in session mode, "anomalous windows in a row" chained unrelated blocks, since sessions are ordered by first appearance, not by time: that signal is now always 0 for sessions. The top-windows lists in the CLI and the reports showed the same incident several times through overlapping sliding windows: they now list distinct stretches of time. Identical contributing-factor messages (four copies of `idoproxy communication failure: socket closed` in one second) are collapsed into one with a count.
+- **Scale:** 1.9M BGL lines took about 3.5 minutes to analyse and 1M HDFS lines about 2.7 minutes. HTML reports stay under 200 KB at 99k windows; JSON output lists every window (230 MB at 99k sessions) and is documented as such rather than trimmed.
+

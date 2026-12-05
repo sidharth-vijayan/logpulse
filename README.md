@@ -2,7 +2,7 @@
 
 Local-first CLI that turns raw logs into structured events, finds unusual stretches of activity, and explains why they look risky.
 
-> **Status: Week 3 of 4.** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end, with real LogHub numbers below. Week 4: more tests, a demo, README polish. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: Week 4 of 4 (in progress).** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end, with real LogHub numbers below. Now: real-data validation (first results below), detector tuning, a demo, README polish. See [CHANGELOG.md](CHANGELOG.md).
 
 **What it is, and what it isn't.** LogPulse does unsupervised *anomaly detection* plus a transparent, rule-based *risk score*. It does **not** predict failures, and events shown next to an anomaly are *potential contributing factors*, never a root cause.
 
@@ -121,15 +121,27 @@ Downloads LogHub's HDFS_v1 (187 MB zip) and BGL (57 MB zip) from Zenodo, verifie
 
 Reading the numbers: with thresholds set without labels, PCA has the best F1 on both datasets. It is conservative: when it alarms it is almost always right (precision 0.96-1.00), but it catches 42-45% of anomalous windows. The z-score baseline ranks HDFS blocks best (ROC-AUC 0.999, oracle F1 0.929), so there its threshold, not its ranking, is the weak point. On BGL its threshold never fires. Isolation Forest is weak on both, because it can't score values beyond its training range. See DECISIONS #12. Closing the gap between F1 and oracle F1 (threshold placement) is the clearest room for improvement. Measured on Windows 11, Python 3.14, scikit-learn 1.9.1; latency is featurise + score for one window.
 
+### Risk score on real logs
+
+The benchmark above scores the detectors alone. To check the whole `train` → `analyze` path, a model was trained with default settings (PCA, 5-minute windows every minute) on the first 60% of BGL, *including* its incidents, as you would on an unlabelled production log, and the other 40% was analysed (52,305 windows, 7.6% labelled):
+
+| Flagged when | Precision | Recall | F1 |
+|---|---|---|---|
+| detector says anomalous | 0.164 | 0.009 | 0.017 |
+| risk ≥ MODERATE | 0.623 | 0.786 | 0.695 |
+| risk ≥ HIGH | 0.698 | 0.031 | 0.060 |
+
+The detector alone barely tracks the labels in this setting, because training data that contains incidents teaches it that they are normal. The rule-based signals (error rate against the training baseline, critical events, repeated failures, unseen templates) carry most of the risk score's value. HIGH and CRITICAL are rare and mostly right; MODERATE is the useful "look here" level. Training and analysis took about 4 and 3.5 minutes for 2.8M and 1.9M lines. Details: docs/DECISIONS.md #21.
+
 ## Limitations
 
 - **Anomaly detection, not failure prediction.** An unusual window is not necessarily a failing system, and a failure that looks like normal traffic won't be flagged. Contributing factors are correlations in time, not causes.
 - **Trust model files like code.** Models are pickles (joblib, plus Drain3's jsonpickle state): loading one can run code. Only load models you trained.
 - **Input:** UTF-8 (with or without BOM). UTF-16 files, such as PowerShell 5.1's `>` redirection, are not decoded. There is no cap on line length.
 - **Time order:** windows assume roughly ordered timestamps. A late line joins the current window; a jump back of more than max(window, 1 hour) restarts windowing, which can split the windows around the jump. Year-less syslog timestamps get one fixed year, so a log spanning New Year goes backwards.
-- **Sessions** (HDFS block ids) are kept in memory until the input ends; `watch` needs a time-window model.
+- **Sessions** (HDFS block ids) are kept in memory until the input ends; `watch` needs a time-window model. Sessions must be complete: a log cut in the middle (a rotated file, or a slice) leaves half-sessions at both ends, which look anomalous and inflate the trained threshold.
 - **`watch`:** lines written in the last poll before a rotation can be missed; line numbers count from when watching started; the newest event is processed only when the next line arrives (it might still get continuation lines); cooldown keys are never forgotten (fine for days of running, not months).
-- **Reports:** the timeline's level bands use the default thresholds, and the top-windows list can contain overlapping sliding windows.
+- **Reports:** the timeline's level bands use the default thresholds. JSON output lists every window, so it gets large on big logs (230 MB for 1M HDFS lines in session mode); the HTML report stays small (under 200 KB).
 - **z-score baseline:** under out-of-fold calibration its threshold can become too high to fire (recall 0 on BGL; see docs/DECISIONS.md #12). PCA is the default.
 
 ## Development

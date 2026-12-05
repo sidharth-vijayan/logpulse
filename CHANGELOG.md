@@ -46,6 +46,11 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Characters the console can't encode no longer crash the CLI.
 - `default_year` is limited to four digits; an invalid custom `timestamp_format` is rejected when the config loads.
 
+- Session mode no longer counts unrelated sessions as "anomalous windows in a row".
+- The riskiest-windows lists in `analyze` and in reports showed one incident several times through overlapping sliding windows; they now list distinct stretches of time.
+- Identical potential contributing factors are collapsed into one entry with a count.
+- mypy failed on Python 3.11 (older numpy stubs) in CI.
+
 ### Security
 - Terminal control sequences and lone surrogates in log text are replaced before display.
 - `analyze`, `report` and `watch` require `--model-path`: model files are pickles and are never loaded implicitly from the current directory.
