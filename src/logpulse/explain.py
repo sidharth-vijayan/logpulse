@@ -137,18 +137,33 @@ def _related_events(
 ) -> list[RelatedEvent]:
     """Events during the window first, then before it; within each, most severe and recent."""
     limit = config.max_related_events
-    during = heapq.nlargest(limit, window.notable, key=_priority)
-    earlier: list[LogEvent] = []
+    during = _distinct(window.notable, "during", limit)
+    earlier: list[RelatedEvent] = []
     start = window.start
     if start is not None:
         since = start - timedelta(minutes=config.related_minutes)
-        candidates = (
+        candidates = [
             e
             for e in before
             if e.level in _SEVERITY and e.timestamp is not None and since <= e.timestamp < start
-        )
-        earlier = heapq.nlargest(limit - len(during), candidates, key=_priority)
-    return [_related(e, "during") for e in during] + [_related(e, "before") for e in earlier]
+        ]
+        earlier = _distinct(candidates, "before", limit - len(during))
+    return during + earlier
+
+
+def _distinct(
+    events: Sequence[LogEvent], when: Literal["before", "during"], limit: int
+) -> list[RelatedEvent]:
+    """Highest-priority events first; identical messages collapse into one with a count."""
+    kept: dict[tuple[Level, str | None, str], RelatedEvent] = {}
+    for event in sorted(events, key=_priority, reverse=True):
+        related = _related(event, when)
+        key = (related.level, related.service, related.message)
+        if key in kept:
+            kept[key].repeats += 1
+        elif len(kept) < limit:
+            kept[key] = related
+    return list(kept.values())
 
 
 def _priority(event: LogEvent) -> tuple[int, datetime, int]:

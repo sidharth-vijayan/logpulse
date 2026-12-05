@@ -51,13 +51,16 @@ class Analyzer:
         self._history: deque[Window] = deque(maxlen=BURST_LOOKBACK)
         self._notable: deque[LogEvent] = deque(maxlen=RECENT_NOTABLE)
         self._run = 0
+        # Sessions come in order of first appearance, not one after another in time, so
+        # "anomalous windows in a row" would chain unrelated sessions: the signal stays 0.
+        self._sessions = bundle.config.windows.mode == "session"
 
     def report(self, window: Window) -> WindowReport:
         row = self.bundle.features.transform([*self._history, window])[-1]
         self._history.append(window)
         score = float(self.bundle.detector.score(row.reshape(1, -1))[0])
         is_anomaly = score > self.threshold
-        self._run = self._run + 1 if is_anomaly else 0
+        self._run = self._run + 1 if is_anomaly and not self._sessions else 0
         signals = WindowSignals(
             anomaly_score=score,
             threshold=self.threshold,

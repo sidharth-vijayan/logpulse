@@ -68,7 +68,7 @@
 | Time | Level | Service | Message | When |
 |---|---|---|---|---|
 {% for e in x.related_events %}
-| {{ e.timestamp|dt }} | {{ e.level }} | {{ (e.service or "-")|md }} | {{ e.message|code }} | {{ e.when }} |
+| {{ e.timestamp|dt }} | {{ e.level }} | {{ (e.service or "-")|md }} | {{ e.message|code }}{% if e.repeats > 1 %} x{{ e.repeats }}{% endif %} | {{ e.when }} |
 {% endfor %}
 {% endif %}
 {% if x.services %}

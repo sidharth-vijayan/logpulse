@@ -179,3 +179,17 @@ def test_risk_chart_draws_at_most_max_bars(n: int) -> None:
     html = render_report(make_result([window(i, i % 100, RiskLevel.LOW) for i in range(n)]), "html")
     bars = re.findall(r'<rect class="(?:LOW|MODERATE|HIGH|CRITICAL)"', html)
     assert 0 < len(bars) <= min(n, MAX_BARS)
+
+
+def test_riskiest_lists_distinct_stretches_for_sliding_windows() -> None:
+    # Five-minute windows starting every minute: one incident shows up in neighbouring windows.
+    def at(minute: int, score: int) -> WindowReport:
+        w = window(0, score, RiskLevel.HIGH)
+        start = T0 + timedelta(minutes=minute)
+        return w.model_copy(update={"start": start, "end": start + timedelta(minutes=5)})
+
+    windows = [at(0, 70), at(1, 90), at(2, 80), at(3, 60), at(20, 75), at(21, 65)]
+    result = make_result(windows)
+    assert [w.risk.score for w in result.riskiest(3)] == [90, 75]
+    fixed = result.model_copy(update={"windowing": "fixed 300 s windows"})
+    assert [w.risk.score for w in fixed.riskiest(3)] == [90, 80, 75]

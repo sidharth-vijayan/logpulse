@@ -58,3 +58,21 @@ def test_breakdown_adds_up_to_the_score(tmp_path: Path, app_log: AppLog) -> None
     result = analyze(read_lines(log), log.name, get_parser("python", MINUTES.parsing), bundle)
     for w in result.windows:
         assert abs(sum(c.points for c in w.risk.breakdown) - w.risk.score) <= 0.5 + 1e-9
+
+
+def test_sessions_never_count_as_consecutive_anomalies() -> None:
+    # Sessions arrive in order of first appearance, so neighbours are unrelated blocks.
+    config = Config(windows=WindowConfig(mode="session"))
+    log = Path(__file__).parent / "data" / "hdfs_sample.log"
+    parser = get_parser("hdfs", config.parsing)
+    miner = TemplateMiner(config.parsing)
+    events = mine_events(
+        read_lines(log), parser, miner, ParseStats(), source="s", max_continuation=0
+    )
+    bundle = train(list(make_windows(events, config.windows)), miner, config, "hdfs", "s")
+    result = analyze(read_lines(log), "s", parser, bundle, threshold=-1.0)  # everything anomalous
+    assert all(w.is_anomaly for w in result.windows)
+    run = [
+        c for w in result.windows for c in w.risk.breakdown if c.signal == "consecutive_anomalies"
+    ]
+    assert run and all(c.points == 0 for c in run)

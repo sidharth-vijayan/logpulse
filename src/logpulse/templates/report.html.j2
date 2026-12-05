@@ -130,7 +130,7 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
 {% for e in x.related_events %}
-<tr><td class="nowrap">{{ e.timestamp|dt }}</td><td>{{ e.level }}</td><td>{{ e.service or "-" }}</td><td><code>{{ e.message }}</code></td><td>{{ e.when }}</td></tr>
+<tr><td class="nowrap">{{ e.timestamp|dt }}</td><td>{{ e.level }}</td><td>{{ e.service or "-" }}</td><td><code>{{ e.message }}</code>{% if e.repeats > 1 %} &times;{{ e.repeats }}{% endif %}</td><td>{{ e.when }}</td></tr>
 {% endfor %}
 </table></div>
 {% endif %}

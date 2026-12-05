@@ -189,3 +189,10 @@ def test_recommendation_rules_stay_fast_on_a_huge_line() -> None:
     started = time.perf_counter()
     explain(window({1: 3}, notable))
     assert time.perf_counter() - started < 1
+
+
+def test_identical_related_messages_collapse_into_one_with_a_count() -> None:
+    during = [event("socket closed", Level.CRITICAL, line_no=n) for n in range(4)]
+    during.append(event("socket closed", Level.ERROR, line_no=9))  # other level: kept apart
+    related = explain(window({1: 3}, during)).related_events
+    assert [(r.level, r.repeats) for r in related] == [(Level.CRITICAL, 4), (Level.ERROR, 1)]

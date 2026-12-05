@@ -565,7 +565,7 @@ def _print_analysis(result: AnalysisResult, top: int) -> None:
         )
     console.print(Panel(grid, title="Analysis", expand=False))
 
-    risky = [w for w in ranked if w.risk.level is not RiskLevel.LOW][:top]
+    risky = [w for w in result.riskiest(top) if w.risk.level is not RiskLevel.LOW]
     if not risky:
         console.print(Text("No window rose above LOW risk.", style="green"))
     else:
@@ -614,7 +614,7 @@ def _details(w: WindowReport) -> Group:
                 f"{ev.timestamp:%H:%M:%S}" if ev.timestamp else "-",
                 Text(ev.level, style=LEVEL_STYLES[ev.level]),
                 Text(ev.service or "-"),
-                Text(ev.message),
+                Text(ev.message + (f"  (x{ev.repeats})" if ev.repeats > 1 else "")),
             )
         parts.append(related)
     if e is not None and e.recommendations:
