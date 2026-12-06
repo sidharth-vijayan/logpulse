@@ -156,7 +156,7 @@ Counts are log-scaled first because a jump from 0 to 5 matters more than one fro
 
 ## 13. Evaluation protocol (2026-12-01)
 
-**Chosen:** windows in time order; the first 60% form the training period and the rest the test set. Detectors are fitted only on the *normal* windows of the training period (semi-supervised, like training on a period known to be healthy), and the threshold comes from out-of-fold scores on those training windows (#12). Test labels are used only to compute precision, recall, F1, ROC-AUC and PR-AUC, plus an "oracle F1": the best F1 over all thresholds, picked with the test labels. It is labelled as unreachable and shown only to separate a weak ranking from a badly placed threshold. HDFS: one window per block, labelled by LogHub's block labels. BGL: 60-minute windows every 30 minutes, anomalous if any line in it is labelled. Latency is measured as featurise + score for one window at a time, the path live monitoring takes.
+**Chosen:** windows in time order; the first 60% form the training period and the rest the test set. Detectors are fitted only on the *normal* windows of the training period (semi-supervised, like training on a period known to be healthy), and the threshold comes from out-of-fold scores on those training windows (#12; rule options in #22). Test labels are used only to compute precision, recall, F1, ROC-AUC and PR-AUC, plus an "oracle F1": the best F1 over all thresholds, picked with the test labels. It is labelled as unreachable and shown only to separate a weak ranking from a badly placed threshold. HDFS: one window per block, labelled by LogHub's block labels. BGL: 60-minute windows every 30 minutes, anomalous if any line in it is labelled. Latency is measured as featurise + score for one window at a time, the path live monitoring takes.
 
 **Why:** a chronological split is what deployment looks like (you train on the past and score the future); a random split leaks future patterns into training. PR-AUC is reported next to ROC-AUC because anomalies are rare in HDFS (about 3% of blocks), where ROC-AUC can look good while precision is poor.
 
@@ -263,3 +263,22 @@ An independent review of the week 1-3 code found bugs that were then reproduced 
 - **watch, live:** replaying 60,000 BGL lines (2.6 days of log) into a growing file at about 6,000 lines/s, `watch` alerted HIGH at 00:18 and CRITICAL at 00:24 on the 2005-11-29 incident, whose riskiest window `analyze` places at 00:30-00:35. It starts at the end of the file, like `tail -f`, so lines written while the model loads are not read (use `--from-start`). Two CRITICAL alerts a minute apart for one incident showed that the cooldown key (the leading template) can change between windows of the same incident: a candidate for a coarser key.
 - **Scale:** 1.9M BGL lines took about 3.5 minutes to analyse and 1M HDFS lines about 2.7 minutes. HTML reports stay under 200 KB at 99k windows; JSON output lists every window (230 MB at 99k sessions) and is documented as such rather than trimmed.
 
+---
+
+## 22. Detector study: no burst for sessions, MAD threshold opt-in (2026-12-06)
+
+**Question:** why does z-score never alarm on BGL, why does Isolation Forest collapse on HDFS, and can a label-free threshold close the gap to the oracle F1?
+
+**Method:** feature, calibration and threshold-rule variants are compared on a validation split inside the training period (fit on its first 75%, measure on its last 25%). Test metrics are recorded but never used to choose. Details and tables: [detector-study.md](detector-study.md).
+
+**Chosen:**
+- **No burst feature for sessions** (default). Each session's predecessors are unrelated blocks. Dropping the feature raised validation F1 on HDFS (0.498 to 0.563). The re-run benchmark moved PCA from F1 0.587 to 0.672 and PR-AUC from 0.764 to 0.929. Time windows are unchanged.
+- **`threshold_mads`** (opt-in): median + k·MAD of out-of-fold scores. It beat the 0.99 quantile on validation for PCA on both datasets and makes z-score alarm on BGL.
+
+**Rejected as default: the MAD threshold.** It halves alarm precision on BGL (1.00 to 0.61) and doubled false alarms on the synthetic test log. A quantile also means something an operator can check ("about 1% of normal windows alarm"), and the best k differed between datasets (5 vs 10).
+
+**Finding:** Isolation Forest's HDFS ranking depends on the data it is fitted on, not on the seed:
+- ROC-AUC is 0.87 when it is fitted on all normal training sessions, against 0.97-0.99 on the oldest 80%.
+- Half of the older normal sessions contain a WARN template that never appears in the newest 20% or in the test period.
+
+After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, but it is not recommended.

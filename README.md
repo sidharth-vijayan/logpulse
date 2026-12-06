@@ -2,7 +2,7 @@
 
 Local-first CLI that turns raw logs into structured events, finds unusual stretches of activity, and explains why they look risky.
 
-> **Status: Week 4 of 4 (in progress).** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end, with real LogHub numbers below. Now: real-data validation (first results below), detector tuning, a demo, README polish. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: Week 4 of 4 (in progress).** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end, with real LogHub numbers below. Real-data validation, a detector study and a reproducible demo are done; remaining: polish. See [CHANGELOG.md](CHANGELOG.md).
 
 **What it is, and what it isn't.** LogPulse does unsupervised *anomaly detection* plus a transparent, rule-based *risk score*. It does **not** predict failures, and events shown next to an anomaly are *potential contributing factors*, never a root cause.
 
@@ -89,6 +89,45 @@ Anything else: add a regex with named groups under `custom_formats` in [`config.
 
 Exit codes: `0` success; `1` `analyze --fail-on LEVEL` and some window reached that level; `2` bad arguments, config or input (unknown format, nothing detected, invalid config, unreadable model).
 
+## Demo
+
+A reproducible end-to-end run on a synthetic web-service log: two healthy days to learn from, then a day with a database incident. Slow queries pile up, the connection pool times out, checkout requests fail, a circuit breaker opens, and the service recovers.
+
+```bash
+python scripts/demo.py            # writes docs/demo/analyze.txt and docs/demo/report.html
+python scripts/demo.py out/       # or anywhere else
+```
+
+The script is seeded and runs the real `train`, `analyze` and `report` commands. Generated logs and the model go to a temporary folder. Results: [analyze output](docs/demo/analyze.txt) · [HTML report](docs/demo/report.html) (download it to view; GitHub shows HTML as source).
+
+Excerpt of `docs/demo/analyze.txt`:
+
+```text
+┌────────────────────────── Analysis ───────────────────────────┐
+│ File         incident.log                                     │
+│ Model        pca, threshold 2.421; fixed 300 s windows        │
+│ Events       71,814 (0 malformed lines skipped)               │
+│ Windows      288 scored, 15 anomalous                         │
+│ Risk levels  LOW 277   MODERATE 3   HIGH 7   CRITICAL 1       │
+│ Peak risk    87/100 CRITICAL  2026-11-30 14:40:00 to 14:45:00 │
+└───────────────────────────────────────────────────────────────┘
+│ Why this score                                                                                  │
+│ │ anomaly_score         │ 35 / 35  │ anomaly score 45 vs alarm threshold 2.42 (typical 0.237) │ │
+│ │ error_rate            │ 20 / 20  │ error rate 48.4% vs 0% in training                       │ │
+│ │ repeated_failures     │ 10 / 10  │ 116 timeout/failure events                               │ │
+│ │ consecutive_anomalies │ 10 / 10  │ 4th anomalous window in a row                            │ │
+│ │ unseen_templates      │ 6.7 / 10 │ 2 templates never seen in training                       │ │
+│ │ critical_events       │ 5 / 15   │ 1 critical event                                         │ │
+│ Most unusual templates                                                                          │
+│ │ connection pool timed out after <NUM> s (<NUM>/<NUM> connections busy)   │ 116   │ 0.0      │ │
+│ │ (never seen in training)                                                 │       │          │ │
+│ │ slow query took <NUM> ms: orders by user                                 │ 40    │ 2.5      │ │
+│ Suggestions:                                                                                    │
+│   - Database timeouts: check database health, slow queries and the connection-pool size.        │
+```
+
+The risk score climbs to MODERATE as slow queries build up (14:05) and to HIGH once the pool starts timing out (14:25). It peaks when the circuit breaker opens, then falls back to LOW after recovery. One quiet-night window also reaches MODERATE: the threshold is a 99% quantile of normal activity, so occasional false alarms are expected. Events listed next to a window are potential contributing factors, not root causes.
+
 ## Datasets
 
 ```bash
@@ -105,9 +144,9 @@ Downloads LogHub's HDFS_v1 (187 MB zip) and BGL (57 MB zip) from Zenodo, verifie
 
 | Detector | Precision | Recall | F1 | ROC-AUC | PR-AUC | Oracle F1* | ms/window |
 |---|---|---|---|---|---|---|---|
-| z-score | 0.957 | 0.352 | 0.515 | **0.999** | **0.964** | 0.929 | 0.01 |
-| Isolation Forest | 0.065 | 0.011 | 0.019 | 0.867 | 0.266 | 0.550 | 15.6 |
-| **PCA** (default) | **0.963** | **0.422** | **0.587** | 0.990 | 0.764 | 0.683 | 0.37 |
+| z-score | **0.960** | 0.352 | 0.516 | **0.999** | **0.965** | 0.929 | 0.01 |
+| Isolation Forest | 0.048 | 0.000 | 0.000 | 0.804 | 0.095 | 0.304 | 15.7 |
+| **PCA** (default) | 0.947 | **0.521** | **0.672** | 0.998 | 0.929 | 0.929 | 0.34 |
 
 **BGL**: 4,747,963 lines, 1,126 templates; 60-minute windows every 30 minutes; 3,460 normal training windows; 2,896 test windows (15.3% anomalous).
 
@@ -119,7 +158,9 @@ Downloads LogHub's HDFS_v1 (187 MB zip) and BGL (57 MB zip) from Zenodo, verifie
 
 \* Best F1 over all thresholds, picked with the test labels. Reference only: a real deployment can't do this.
 
-Reading the numbers: with thresholds set without labels, PCA has the best F1 on both datasets. It is conservative: when it alarms it is almost always right (precision 0.96-1.00), but it catches 42-45% of anomalous windows. The z-score baseline ranks HDFS blocks best (ROC-AUC 0.999, oracle F1 0.929), so there its threshold, not its ranking, is the weak point. On BGL its threshold never fires. Isolation Forest is weak on both, because it can't score values beyond its training range. See DECISIONS #12. Closing the gap between F1 and oracle F1 (threshold placement) is the clearest room for improvement. Measured on Windows 11, Python 3.14, scikit-learn 1.9.1; latency is featurise + score for one window.
+Reading the numbers: with thresholds set without labels, PCA has the best F1 on both datasets. It is conservative: when it alarms it is almost always right (precision 0.95-1.00), but it catches 45-52% of anomalous windows. The z-score baseline ranks HDFS blocks best (ROC-AUC 0.999), so there its threshold, not its ranking, is the weak point. On BGL its threshold never fires. Isolation Forest is weak on both: it can't score values beyond its training range, and HDFS's normal traffic changes during the training period.
+
+A [detector study](docs/detector-study.md) explains these results using validation splits inside the training period, never the test labels. It led to one change: no burst feature for sessions, since the previous sessions are unrelated blocks. That raised PCA on HDFS from F1 0.587 to 0.672 and PR-AUC from 0.764 to 0.929. It also added an opt-in threshold, `model.threshold_mads: 10`, which trades precision for recall. With it, PCA on BGL reaches F1 0.72 (precision 0.61) and z-score finally alarms there. It is not the default because false alarms are what get an alerting tool switched off. Measured on Windows 11, Python 3.14, scikit-learn 1.9.1; latency is featurise + score for one window.
 
 ### Risk score on real logs
 

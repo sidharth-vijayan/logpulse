@@ -30,9 +30,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `logpulse report PATH -m MODEL -o report.html|.md|.json`: self-contained HTML report with an inline SVG risk timeline, or Markdown, or JSON.
 - `logpulse watch PATH -m MODEL`: follows a growing log through rotation and truncation and alerts on risky windows, with a cooldown for repeats.
 
+- `scripts/demo.py`: reproducible demo on a synthetic web-service log with a database incident; output in `docs/demo/`.
+- Opt-in alarm threshold `model.threshold_mads`: median + k median absolute deviations of out-of-fold scores (more recall, less precision).
+- `docs/detector-study.md`: why z-score never alarms on BGL, why Isolation Forest collapses on HDFS, and what changed.
+
 ### Changed
 - Default detector is PCA (Isolation Forest can't flag values beyond its training range; see docs/DECISIONS.md #12).
 - Thresholds use 5-fold out-of-fold scores instead of the newest 20% of training windows; the burst feature compares with the median, not the mean, of the previous 10 windows.
+- No burst feature for session windows (their predecessors are unrelated sessions): PCA on HDFS F1 0.587 -> 0.672, PR-AUC 0.764 -> 0.929.
 
 ### Fixed
 - BGL lines without the repeated node field (306 FATAL `Kill job ... timed out` events) were skipped as malformed.
