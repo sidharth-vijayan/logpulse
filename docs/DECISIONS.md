@@ -282,3 +282,16 @@ An independent review of the week 1-3 code found bugs that were then reproduced 
 - Half of the older normal sessions contain a WARN template that never appears in the newest 20% or in the test period.
 
 After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, but it is not recommended.
+
+---
+
+## 23. Second independent bug hunt (2026-12-06)
+
+**Done:** a report-only review of week 4 found nine issues. Each was reproduced, fixed and covered by a test (CHANGELOG, Fixed). The ones that change behaviour:
+- **Run length.** "Anomalous windows in a row" is now measured in non-overlapping window lengths and resets at a gap. One burst used to count as up to five windows in a row with 1-minute sliding steps.
+- **Notable events.** The events kept per window favour severity, so a flood of warnings can't hide a later CRITICAL event.
+- **Tolerance.** Thresholds get a 1e-9 relative tolerance, so rounding noise no longer flags identical windows.
+- **No timestamps.** A log with no timestamps is an error (exit 2), not a clean result.
+
+**Re-checked:** the BGL risk-score validation (#21) gives the same numbers after these changes: risk ≥ MODERATE F1 0.695 on 5-minute windows and 0.717 on hourly ones. The HDFS session-slice artifact is unchanged too (34,176 cut-crossing blocks flagged).
+
