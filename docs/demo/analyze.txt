@@ -68,12 +68,10 @@ Riskiest windows (top 5)
 │ │ during │ 14:40:03 │ CRITICAL │ app.api │ circuit breaker opened for orders-db after 50      │ │
 │ │        │          │          │         │ failures                                           │ │
 │ │ during │ 14:40:16 │ ERROR    │ app.db  │ connection pool timed out after 30 s (20/20        │ │
-│ │        │          │          │         │ connections busy)                                  │ │
-│ │ during │ 14:40:15 │ ERROR    │ app.db  │ connection pool timed out after 30 s (20/20        │ │
-│ │        │          │          │         │ connections busy)                                  │ │
-│ │ during │ 14:40:14 │ ERROR    │ app.db  │ connection pool timed out after 30 s (20/20        │ │
-│ │        │          │          │         │ connections busy)                                  │ │
-│ │ during │ 14:40:13 │ ERROR    │ app.api │ POST /checkout 503 in 30090 ms                     │ │
+│ │        │          │          │         │ connections busy)  (x8)                            │ │
+│ │ during │ 14:40:13 │ ERROR    │ app.api │ POST /checkout 503 in 30090 ms  (x2)               │ │
+│ │ during │ 14:40:10 │ ERROR    │ app.api │ POST /checkout 503 in 30037 ms                     │ │
+│ │ during │ 14:40:10 │ ERROR    │ app.api │ POST /checkout 503 in 30043 ms                     │ │
 │ └────────┴──────────┴──────────┴─────────┴────────────────────────────────────────────────────┘ │
 │ Suggestions:                                                                                    │
 │   - Database timeouts: check database health, slow queries and the connection-pool size.        │

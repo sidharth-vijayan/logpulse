@@ -63,7 +63,7 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <main>
 <header>
 <h1>LogPulse report</h1>
-<p class="muted">incident.log &middot; analysed 2026-12-06 18:48:52</p>
+<p class="muted">incident.log &middot; analysed 2026-12-06 18:55:38</p>
 <p class="note">LogPulse flags unusual log activity and estimates risk with transparent rules; it does not predict failures. Related events are potential contributing factors, not root causes.</p>
 </header>
 
@@ -126,15 +126,15 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
 <tr><td class="nowrap">2026-11-30 14:40:03</td><td>CRITICAL</td><td>app.api</td><td><code>circuit breaker opened for orders-db after 50 failures</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:16</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:15</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:14</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:13</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30090 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:12</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:11</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:40:10</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:16</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;8</td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:13</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30090 ms</code> &times;2</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:40:10</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30037 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:40:10</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30043 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:08</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30079 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:04</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30017 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:01</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30070 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:13</td><td>WARN</td><td>app.db</td><td><code>slow query took 5560 ms: orders by user</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:40:06</td><td>WARN</td><td>app.db</td><td><code>slow query took 5630 ms: orders by user</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (12), app.api (8)</p>
@@ -171,15 +171,15 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
 <tr><td class="nowrap">2026-11-30 14:35:35</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30076 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:35:35</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:35:35</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;7</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:35:34</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30098 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:35:32</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:35:31</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30048 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:35:30</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30088 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:35:26</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30026 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:35:25</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30057 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:35:25</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:35:24</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30004 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:35:09</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30025 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:35:22</td><td>WARN</td><td>app.db</td><td><code>slow query took 2939 ms: orders by user</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (11), app.api (9)</p>
@@ -216,15 +216,15 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
 <tr><td class="nowrap">2026-11-30 14:45:29</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30003 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:45:29</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:45:29</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;8</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:45:27</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30095 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:45:25</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:45:23</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:45:21</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30043 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:45:20</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:45:19</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30004 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:45:17</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30022 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:45:17</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30031 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:45:11</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30086 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:45:08</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30082 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:45:07</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30029 ms</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (10), app.api (10)</p>
@@ -261,15 +261,15 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
 <tr><td class="nowrap">2026-11-30 14:50:21</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30029 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:50:18</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:50:18</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:50:17</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:50:18</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;9</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:50:16</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30005 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:50:16</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30061 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:50:15</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:50:15</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30087 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:50:14</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30053 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:50:13</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:50:11</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30001 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:50:11</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30026 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:50:07</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30000 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:50:05</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30058 ms</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.api (10), app.db (10)</p>
@@ -310,11 +310,11 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <tr><td class="nowrap">2026-11-30 14:55:23</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30087 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:55:22</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30031 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:55:18</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30021 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:55:14</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:55:12</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:55:10</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:55:14</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;8</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:55:09</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30025 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:55:05</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30059 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:55:04</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30026 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:55:01</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30072 ms</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (11), app.api (9)</p>
@@ -352,14 +352,14 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
 <tr><td class="nowrap">2026-11-30 15:00:27</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30022 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 15:00:24</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30073 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 15:00:20</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 15:00:19</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 15:00:12</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 15:00:11</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 15:00:20</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;6</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 15:00:08</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30037 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 15:00:07</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30092 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 15:00:06</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 15:00:04</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30086 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 15:00:02</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30023 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 15:00:01</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30002 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 15:00:21</td><td>WARN</td><td>app.db</td><td><code>slow query took 3700 ms: orders by user</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 15:00:15</td><td>WARN</td><td>app.db</td><td><code>slow query took 3968 ms: orders by user</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (13), app.api (7)</p>
@@ -395,16 +395,16 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <h4>Related events: potential contributing factors</h4>
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
-<tr><td class="nowrap">2026-11-30 14:30:25</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:30:24</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:25</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;7</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:30:20</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30051 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:30:17</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:30:17</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:30:16</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:30:12</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30069 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:30:12</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:30:06</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30085 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:30:05</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:02</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30038 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:02</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30096 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:00</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30021 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:20</td><td>WARN</td><td>app.db</td><td><code>slow query took 2840 ms: orders by user</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:19</td><td>WARN</td><td>app.db</td><td><code>slow query took 983 ms: orders by user</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:30:14</td><td>WARN</td><td>app.db</td><td><code>slow query took 5404 ms: orders by user</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (14), app.api (6)</p>
@@ -440,16 +440,16 @@ th { font-size: 12px; font-weight: 600; color: var(--muted); }
 <h4>Related events: potential contributing factors</h4>
 <div class="scroll"><table>
 <tr><th>Time</th><th>Level</th><th>Service</th><th>Message</th><th>When</th></tr>
-<tr><td class="nowrap">2026-11-30 14:25:25</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30022 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:25:22</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:25:25</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30022 ms</code> &times;2</td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:25:22</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code> &times;8</td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:25:21</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30087 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:25:20</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:25:16</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30022 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:25:16</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:25:15</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30041 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:25:13</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30071 ms</code></td><td>during</td></tr>
 <tr><td class="nowrap">2026-11-30 14:25:12</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30007 ms</code></td><td>during</td></tr>
-<tr><td class="nowrap">2026-11-30 14:25:12</td><td>ERROR</td><td>app.db</td><td><code>connection pool timed out after 30 s (20/20 connections busy)</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:25:01</td><td>ERROR</td><td>app.api</td><td><code>POST /checkout 503 in 30049 ms</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:25:27</td><td>WARN</td><td>app.db</td><td><code>slow query took 2096 ms: orders by user</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:25:10</td><td>WARN</td><td>app.db</td><td><code>slow query took 3776 ms: orders by user</code></td><td>during</td></tr>
+<tr><td class="nowrap">2026-11-30 14:25:06</td><td>WARN</td><td>app.db</td><td><code>slow query took 2186 ms: orders by user</code></td><td>during</td></tr>
 </table></div>
 <h4>Services (warnings and errors in the window)</h4>
 <p>app.db (13), app.api (7)</p>

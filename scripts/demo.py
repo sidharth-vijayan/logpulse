@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import math
 import random
+import re
 import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -103,12 +104,18 @@ def write_log(path: Path, start: datetime, days: int, traffic: float, incident: 
                     f.write(f"{ts:%Y-%m-%d %H:%M:%S},{ts.microsecond // 1000:03d} - {line}\n")
 
 
+ANSI = re.compile(r"\x1b\[[0-9;]*m")
+
+
 def _run(args: list[str]) -> str:
     # 100 columns, no colour: plain text that diffs well and renders on GitHub.
     result = CliRunner(env={"COLUMNS": "100", "NO_COLOR": "1"}).invoke(app, args)
     if result.exit_code != 0:
         raise SystemExit(f"logpulse {args[0]} failed:\n{result.output}")
-    return "".join(line.rstrip() + "\n" for line in result.stdout.splitlines())
+    # Rich picks colours when cli.py is imported, before CliRunner sets NO_COLOR, so a colour
+    # terminal (TERM=xterm-256color) still gets escape codes: strip them.
+    text = ANSI.sub("", result.stdout)
+    return "".join(line.rstrip() + "\n" for line in text.splitlines())
 
 
 def run_demo(out_dir: Path, traffic: float = 1.0) -> str:
