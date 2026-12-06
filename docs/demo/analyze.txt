@@ -1,0 +1,83 @@
+┌────────────────────────── Analysis ───────────────────────────┐
+│ File         incident.log                                     │
+│ Model        pca, threshold 2.421; fixed 300 s windows        │
+│ Events       71,814 (0 malformed lines skipped)               │
+│ Windows      288 scored, 15 anomalous                         │
+│ Risk levels  LOW 277   MODERATE 3   HIGH 7   CRITICAL 1       │
+│ Peak risk    87/100 CRITICAL  2026-11-30 14:40:00 to 14:45:00 │
+└───────────────────────────────────────────────────────────────┘
+Riskiest windows (top 5)
+┌─────────────────────────────┬──────┬──────────┬─────────┬─────────┬─────────────────────────────┐
+│ Window                      │ Risk │ Level    │ Anomaly │ Errors  │ Main signals                │
+├─────────────────────────────┼──────┼──────────┼─────────┼─────────┼─────────────────────────────┤
+│ 2026-11-30 14:40:00 to      │ 87   │ CRITICAL │ yes     │ 233/481 │ anomaly_score +35,          │
+│ 14:45:00                    │      │          │         │         │ error_rate +20,             │
+│                             │      │          │         │         │ repeated_failures +10,      │
+│                             │      │          │         │         │ consecutive_anomalies +10,  │
+│                             │      │          │         │         │ unseen_templates +6.7,      │
+│                             │      │          │         │         │ critical_events +5          │
+│ 2026-11-30 14:35:00 to      │ 78   │ HIGH     │ yes     │ 186/407 │ anomaly_score +35,          │
+│ 14:40:00                    │      │          │         │         │ error_rate +20,             │
+│                             │      │          │         │         │ repeated_failures +10,      │
+│                             │      │          │         │         │ consecutive_anomalies +10,  │
+│                             │      │          │         │         │ unseen_templates +3.3       │
+│ 2026-11-30 14:45:00 to      │ 78   │ HIGH     │ yes     │ 206/478 │ anomaly_score +35,          │
+│ 14:50:00                    │      │          │         │         │ error_rate +20,             │
+│                             │      │          │         │         │ repeated_failures +10,      │
+│                             │      │          │         │         │ consecutive_anomalies +10,  │
+│                             │      │          │         │         │ unseen_templates +3.3       │
+│ 2026-11-30 14:50:00 to      │ 78   │ HIGH     │ yes     │ 210/461 │ anomaly_score +35,          │
+│ 14:55:00                    │      │          │         │         │ error_rate +20,             │
+│                             │      │          │         │         │ repeated_failures +10,      │
+│                             │      │          │         │         │ consecutive_anomalies +10,  │
+│                             │      │          │         │         │ unseen_templates +3.3       │
+│ 2026-11-30 14:55:00 to      │ 78   │ HIGH     │ yes     │ 152/397 │ anomaly_score +35,          │
+│ 15:00:00                    │      │          │         │         │ error_rate +20,             │
+│                             │      │          │         │         │ repeated_failures +10,      │
+│                             │      │          │         │         │ consecutive_anomalies +10,  │
+│                             │      │          │         │         │ unseen_templates +3.3       │
+└─────────────────────────────┴──────┴──────────┴─────────┴─────────┴─────────────────────────────┘
+┌─────────────────────── Riskiest window: 2026-11-30 14:40:00 to 14:45:00 ────────────────────────┐
+│ Why this score                                                                                  │
+│ ┌───────────────────────┬──────────┬──────────────────────────────────────────────────────────┐ │
+│ │ Signal                │ Points   │ Detail                                                   │ │
+│ ├───────────────────────┼──────────┼──────────────────────────────────────────────────────────┤ │
+│ │ anomaly_score         │ 35 / 35  │ anomaly score 45 vs alarm threshold 2.42 (typical 0.237) │ │
+│ │ error_rate            │ 20 / 20  │ error rate 48.4% vs 0% in training                       │ │
+│ │ repeated_failures     │ 10 / 10  │ 116 timeout/failure events                               │ │
+│ │ consecutive_anomalies │ 10 / 10  │ 4th anomalous window in a row                            │ │
+│ │ unseen_templates      │ 6.7 / 10 │ 2 templates never seen in training                       │ │
+│ │ critical_events       │ 5 / 15   │ 1 critical event                                         │ │
+│ └───────────────────────┴──────────┴──────────────────────────────────────────────────────────┘ │
+│ Most unusual templates                                                                          │
+│ ┌──────────────────────────────────────────────────────────────────────────┬───────┬──────────┐ │
+│ │ Template                                                                 │ Count │ Expected │ │
+│ ├──────────────────────────────────────────────────────────────────────────┼───────┼──────────┤ │
+│ │ connection pool timed out after <NUM> s (<NUM>/<NUM> connections busy)   │ 116   │ 0.0      │ │
+│ │ (never seen in training)                                                 │       │          │ │
+│ │ slow query took <NUM> ms: orders by user                                 │ 40    │ 2.5      │ │
+│ │ POST /checkout <NUM> in <NUM> ms                                         │ 151   │ 35.9     │ │
+│ │ circuit breaker opened for orders-db after <NUM> failures  (never seen   │ 1     │ 0.0      │ │
+│ │ in training)                                                             │       │          │ │
+│ │ query ok rows=<NUM> in <NUM> ms                                          │ 65    │ 82.9     │ │
+│ └──────────────────────────────────────────────────────────────────────────┴───────┴──────────┘ │
+│ Potential contributing factors                                                                  │
+│ ┌────────┬──────────┬──────────┬─────────┬────────────────────────────────────────────────────┐ │
+│ │ When   │ Time     │ Level    │ Service │ Message                                            │ │
+│ ├────────┼──────────┼──────────┼─────────┼────────────────────────────────────────────────────┤ │
+│ │ during │ 14:40:03 │ CRITICAL │ app.api │ circuit breaker opened for orders-db after 50      │ │
+│ │        │          │          │         │ failures                                           │ │
+│ │ during │ 14:40:16 │ ERROR    │ app.db  │ connection pool timed out after 30 s (20/20        │ │
+│ │        │          │          │         │ connections busy)                                  │ │
+│ │ during │ 14:40:15 │ ERROR    │ app.db  │ connection pool timed out after 30 s (20/20        │ │
+│ │        │          │          │         │ connections busy)                                  │ │
+│ │ during │ 14:40:14 │ ERROR    │ app.db  │ connection pool timed out after 30 s (20/20        │ │
+│ │        │          │          │         │ connections busy)                                  │ │
+│ │ during │ 14:40:13 │ ERROR    │ app.api │ POST /checkout 503 in 30090 ms                     │ │
+│ └────────┴──────────┴──────────┴─────────┴────────────────────────────────────────────────────┘ │
+│ Suggestions:                                                                                    │
+│   - Database timeouts: check database health, slow queries and the connection-pool size.        │
+│   - Timeouts: check the latency of the dependency being called and the timeout settings.        │
+└─────────────────────────────────────────────────────────────────────────────────────────────────┘
+LogPulse flags unusual activity and scores risk with transparent rules; it does not predict
+failures. Related events are potential contributing factors, not root causes.
