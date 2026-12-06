@@ -2,7 +2,7 @@
 
 Local-first CLI that turns raw logs into structured events, finds unusual stretches of activity, and explains why they look risky.
 
-> **Status: Week 4 of 4 (in progress).** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end, with real LogHub numbers below. Real-data validation, a detector study and a reproducible demo are done; remaining: polish. See [CHANGELOG.md](CHANGELOG.md).
+> **Status: v0.1.0 (2026-12-07).** Parsing, windowing, three detectors, risk scoring, explanations and all six commands (`parse`, `train`, `benchmark`, `analyze`, `report`, `watch`) work end to end. The numbers below come from the full LogHub datasets, along with real-data validation, a detector study and a reproducible demo. See [CHANGELOG.md](CHANGELOG.md).
 
 **What it is, and what it isn't.** LogPulse does unsupervised *anomaly detection* plus a transparent, rule-based *risk score*. It does **not** predict failures, and events shown next to an anomaly are *potential contributing factors*, never a root cause.
 

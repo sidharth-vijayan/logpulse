@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-07
+
+First release.
+
 ### Added
 - Project scaffold: `src/` layout, `pyproject.toml` (hatchling), ruff, mypy `--strict`, pytest + coverage (70% gate), GitHub Actions CI on Ubuntu (Python 3.11, 3.14) and Windows (3.14).
 - `logpulse --version`.
@@ -70,3 +74,6 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ### Security
 - Terminal control sequences and lone surrogates in log text are replaced before display.
 - `analyze`, `report` and `watch` require `--model-path`: model files are pickles and are never loaded implicitly from the current directory.
+
+[Unreleased]: https://github.com/sidharth-vijayan/logpulse/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/sidharth-vijayan/logpulse/releases/tag/v0.1.0
