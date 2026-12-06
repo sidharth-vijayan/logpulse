@@ -62,6 +62,9 @@ model:
   # Alarm threshold = this quantile of scores on held-out training windows
   # (0.99 means roughly 1% of normal-looking windows would still raise an alarm).
   threshold_quantile: 0.99
+  # Or: their median plus this many median absolute deviations, e.g. 10. More recall, less
+  # precision; see docs/detector-study.md. null = use the quantile.
+  threshold_mads: null
 
 # Transparent, rule-based risk score (0-100). Each signal adds up to its weight in points,
 # scaling linearly from 0 to its "_full" value; every score lists the points per signal.

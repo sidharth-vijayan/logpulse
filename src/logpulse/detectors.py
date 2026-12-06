@@ -39,14 +39,24 @@ class Detector(ABC):
     def score(self, X: Matrix) -> Scores:
         """Anomaly score per row; higher is more unusual."""
 
-    def calibrate(self, X: Matrix, quantile: float) -> float:
+    def calibrate(self, X: Matrix, quantile: float, mads: float | None = None) -> float:
         """Set the alarm threshold from normal windows this model was *not* fitted on."""
-        return self.set_threshold(self.score(X), quantile)
+        return self.set_threshold(self.score(X), quantile, mads)
 
-    def set_threshold(self, scores: Scores, quantile: float) -> float:
-        """Threshold = ``quantile`` of out-of-sample scores of normal windows."""
-        self.threshold = float(np.quantile(scores, quantile))
-        self.median_ = float(np.median(scores))
+    def set_threshold(self, scores: Scores, quantile: float, mads: float | None = None) -> float:
+        """Threshold from out-of-sample scores of normal windows.
+
+        ``median + mads * MAD`` (median absolute deviation) when ``mads`` is given, else the
+        ``quantile``; also the quantile when MAD is 0 (over half the scores tie), where the
+        median rule would alarm on every window above typical.
+        """
+        median = float(np.median(scores))
+        mad = float(np.median(np.abs(scores - median)))
+        if mads is not None and mad > 0:
+            self.threshold = median + mads * mad
+        else:
+            self.threshold = float(np.quantile(scores, quantile))
+        self.median_ = median
         return self.threshold
 
     def predict(self, X: Matrix) -> NDArray[np.bool_]:

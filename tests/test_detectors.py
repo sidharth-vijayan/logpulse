@@ -90,3 +90,12 @@ def test_make_detector_rejects_unknown_names() -> None:
 
 def test_detectors_match_the_config_choices() -> None:
     assert set(DETECTORS) == set(get_args(ModelConfig.model_fields["detector"].annotation))
+
+
+def test_threshold_is_median_plus_mads_with_a_quantile_fallback() -> None:
+    detector = make_detector("zscore")
+    scores = np.array([1.0, 2.0, 3.0, 4.0, 100.0])  # median 3, MAD 1
+    assert detector.set_threshold(scores, 0.5, mads=10) == 13.0
+    assert detector.median_ == 3.0
+    ties = np.array([0.0, 0.0, 0.0, 5.0])  # MAD 0: the median rule would alarm above 0
+    assert detector.set_threshold(ties, 0.5, mads=10) == np.quantile(ties, 0.5)

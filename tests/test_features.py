@@ -56,3 +56,9 @@ def test_empty_windows_do_not_divide_by_zero() -> None:
     matrix = space.transform([window({}), window({}), window({1: 3})])
     assert matrix[:, space.columns.index("burst")].tolist() == [0.0, 0.0, 3.0]
     assert matrix[:2].tolist() == [[0.0] * len(space.columns)] * 2
+
+
+def test_sessions_have_no_burst() -> None:
+    windows = [window({1: n}) for n in (10, 20, 30)]
+    space = FeatureSpace.fit(windows, sessions=True)
+    assert space.transform(windows)[:, space.columns.index("burst")].tolist() == [1.0] * 3
