@@ -39,6 +39,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - Thresholds use 5-fold out-of-fold scores instead of the newest 20% of training windows; the burst feature compares with the median, not the mean, of the previous 10 windows.
 - No burst feature for session windows (their predecessors are unrelated sessions): PCA on HDFS F1 0.587 -> 0.672, PR-AUC 0.764 -> 0.929.
 
+### Removed
+- pandas from the runtime dependencies: nothing imported it.
+
 ### Fixed
 - BGL lines without the repeated node field (306 FATAL `Kill job ... timed out` events) were skipped as malformed.
 - An HTTP status such as `²` crashed level detection; unknown level names now fall back to keywords, and `Information` and pino's numeric levels are understood.

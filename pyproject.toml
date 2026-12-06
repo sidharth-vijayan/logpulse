@@ -13,7 +13,6 @@ dependencies = [
     "jinja2>=3.1",
     "joblib>=1.3",
     "numpy>=1.26",
-    "pandas>=2.2",
     "pydantic>=2.6",
     "pyyaml>=6.0",
     "rich>=13.7",
@@ -49,7 +48,7 @@ plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 # Libraries without type information; everything we pass across these boundaries is typed on our side.
-module = ["drain3.*", "joblib.*", "pandas.*", "sklearn.*", "yaml.*"]
+module = ["drain3.*", "joblib.*", "sklearn.*", "yaml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -13,8 +13,9 @@ Short records of what was chosen, why, and what else was considered. Newest last
 - One config file instead of `setup.cfg` + `tox.ini` + `mypy.ini` + `.coveragerc`.
 - Strict typing from day one is far cheaper than retrofitting it.
 - 3.11 is the minimum supported version, 3.14 the development version, and Windows the development OS, so CI covers all three.
+- Runtime dependencies are only what the code imports. pandas was in the original stack but was never needed: windows, features and metrics are streaming counters and numpy arrays (#6, #10). It was removed on 2026-12-07 rather than make every install download it.
 
-**Alternatives:** flat layout (tests can silently import uninstalled code); setuptools (works, but needs extra config to ship non-Python files such as report templates); pytest-cov (a wrapper around `coverage`: one more dependency, no new capability); pandas-stubs / types-PyYAML (stub packages for code that barely touches those APIs; untyped libraries get `ignore_missing_imports` instead, and our side of every boundary is typed).
+**Alternatives:** flat layout (tests can silently import uninstalled code); setuptools (works, but needs extra config to ship non-Python files such as report templates); pytest-cov (a wrapper around `coverage`: one more dependency, no new capability); types-PyYAML (a stub package for code that barely touches that API; untyped libraries get `ignore_missing_imports` instead, and our side of every boundary is typed).
 
 ---
 
