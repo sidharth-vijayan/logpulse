@@ -28,7 +28,8 @@ STAT_COLUMNS = (
     "unique_templates",
     "unseen_templates",
     # window volume / median volume of the previous BURST_LOOKBACK windows (median, so one
-    # incident doesn't make the next ten normal windows look like a traffic drop)
+    # incident doesn't make the next ten normal windows look like a traffic drop); always 1 for
+    # sessions, whose predecessors are unrelated sessions (docs/detector-study.md)
     "burst",
 )
 BURST_LOOKBACK = 10
@@ -39,13 +40,14 @@ class FeatureSpace:
     """The column layout learned from training windows."""
 
     template_ids: tuple[int, ...]
+    sessions: bool = False  # windows are sessions: no burst
 
     @classmethod
-    def fit(cls, windows: Iterable[Window]) -> FeatureSpace:
+    def fit(cls, windows: Iterable[Window], *, sessions: bool = False) -> FeatureSpace:
         seen: set[int] = set()
         for window in windows:
             seen.update(window.counts)
-        return cls(tuple(sorted(seen)))
+        return cls(tuple(sorted(seen)), sessions)
 
     @property
     def columns(self) -> list[str]:
@@ -75,7 +77,7 @@ class FeatureSpace:
                 window.warnings / total,
                 len(window.counts),
                 unseen,
-                window.total / baseline,
+                1.0 if self.sessions else window.total / baseline,
             )
             recent.append(window.total)
         return matrix

@@ -7,6 +7,7 @@ Exit codes: 0 success; 1 `analyze --fail-on LEVEL` and some window reached LEVEL
 
 import io
 import logging
+import math
 import sys
 import threading
 import time
@@ -96,6 +97,18 @@ WindowOption = Annotated[
 ThresholdOption = Annotated[
     float | None, typer.Option(help="Override the model's alarm threshold.")
 ]
+
+
+NO_WINDOWS = (
+    "events were parsed but none fell into a window: time windows need timestamps "
+    "(check the format), session windows need lines matching session_key"
+)
+
+
+def _check_output(path: Path) -> None:
+    """Fail before the slow part, not after it, when ``path`` can't be written."""
+    if path.is_dir():
+        _fail(f"{path} is a directory: give a file name")
 
 
 def _fail(message: str) -> NoReturn:
@@ -216,6 +229,7 @@ def train(
     """Learn what normal looks like from a log of healthy activity, and save the model."""
     from logpulse import pipeline  # imports scikit-learn: only when a command needs it
 
+    _check_output(out)
     config = _load_config(config_path)
     if model is not None:
         try:
@@ -241,19 +255,24 @@ def train(
         max_continuation=config.parsing.multiline_max_lines,
     )
     windows = list(make_windows(events, config.windows))
+    if stats.events and not windows:
+        _fail(NO_WINDOWS)
     try:
         bundle = pipeline.train(windows, miner, config, parser.name, path.name)
     except ValueError as e:  # too few windows
         _fail(str(e))
-    pipeline.save_bundle(bundle, out)
+    try:
+        pipeline.save_bundle(bundle, out)
+    except OSError as e:
+        _fail(f"cannot save the model to {out}: {e}")
 
     grid = Table.grid(padding=(0, 2))
     grid.add_column(style="bold")
     grid.add_column()
     grid.add_row("File", Text(str(path)))
-    grid.add_row("Format", parser.name)
+    grid.add_row("Format", Text(parser.name))
     grid.add_row("Events", f"{stats.events:,} ({stats.malformed:,} malformed lines skipped)")
-    grid.add_row("Windows", f"{len(windows):,} ({pipeline.describe_windows(config.windows)})")
+    grid.add_row("Windows", Text(f"{len(windows):,} ({pipeline.describe_windows(config.windows)})"))
     grid.add_row("Templates", f"{len(bundle.features.template_ids):,}")
     grid.add_row(
         "Detector", f"{bundle.detector.name}, alarm threshold {bundle.detector.threshold:.4g}"
@@ -320,7 +339,7 @@ def benchmark(
     evaluate.save_results(result, results_dir)
 
     table = Table(
-        title=f"{dataset.upper()}: {result.windowing}",
+        title=Text(f"{dataset.upper()}: {result.windowing}"),
         caption=(
             f"{result.lines:,} lines, {result.templates:,} templates; {result.train_windows:,} "
             f"normal training windows; {result.test_windows:,} test windows "
@@ -359,14 +378,17 @@ def _prepare(
     except Exception as e:  # unpickling fails in many ways; all mean "not a usable model"
         _fail(f"cannot load model {model_path}: {e}")
     config = _load_config(config_path) if config_path else bundle.config
+    if window is not None and bundle.config.windows.mode == "session":
+        _fail("--window does not apply: the model groups events into sessions")
     if window is not None and window != bundle.config.windows.size_seconds:
         trained = pipeline.describe_windows(bundle.config.windows)
         try:
             bundle.config.windows = WindowConfig.model_validate(
                 {**bundle.config.windows.model_dump(), "size_seconds": window}
             )
-        except ValidationError as e:
-            _fail(f"--window {window}: {e.errors()[0]['msg']}")
+        except ValidationError:
+            step = bundle.config.windows.step_seconds
+            _fail(f"--window {window}: must be a multiple of the model's {step} s window step")
         err_console.print(
             Text(
                 f"warning: the model was trained on {trained}; "
@@ -396,17 +418,25 @@ def _run_analysis(
 ) -> AnalysisResult:
     from logpulse import analysis
 
+    if threshold is not None and not math.isfinite(threshold):
+        _fail(f"--threshold must be a finite number, got {threshold}")
     bundle, config, parser = _prepare(path, model_path, fmt, config_path, window)
-    return analysis.analyze(_progress_lines(path), path.name, parser, bundle, config, threshold)
+    result = analysis.analyze(_progress_lines(path), path.name, parser, bundle, config, threshold)
+    if result.parse.events and not result.windows:  # a clean "nothing risky" would be a lie
+        _fail(NO_WINDOWS)
+    return result
 
 
 def _risk_option(value: str | None) -> RiskLevel | None:
     if value is None:
         return None
     try:
-        return RiskLevel(value.upper())
+        level = RiskLevel(value.upper())
     except ValueError:
-        _fail(f"unknown level {value!r}: choose MODERATE, HIGH or CRITICAL")
+        level = RiskLevel.LOW
+    if level is not RiskLevel.LOW:  # LOW would match every window
+        return level
+    _fail(f"unknown level {value!r}: choose MODERATE, HIGH or CRITICAL")
 
 
 @app.command()
@@ -456,8 +486,14 @@ def report(
 
     if output.suffix.lower() not in (".html", ".md", ".json"):
         _fail("--output must end in .html, .md or .json")
+    _check_output(output)
+    if not output.parent.is_dir():
+        _fail(f"folder {output.parent} does not exist")
     result = _run_analysis(path, model_path, fmt, config_path, window, threshold)
-    write_report(result, output)
+    try:
+        write_report(result, output)
+    except OSError as e:
+        _fail(f"cannot write {output}: {e}")
     peak = max(result.windows, key=lambda w: w.risk.score, default=None)
     summary = f"peak risk {peak.risk.score}/100 {peak.risk.level}" if peak else "no windows"
     console.print(Text(f"Report written to {output}: {len(result.windows):,} windows, {summary}."))
@@ -543,7 +579,7 @@ def _print_analysis(result: AnalysisResult, top: int) -> None:
     grid.add_column()
     grid.add_row("File", Text(result.source))
     grid.add_row(
-        "Model", f"{result.detector}, threshold {result.threshold:.4g}; {result.windowing}"
+        "Model", Text(f"{result.detector}, threshold {result.threshold:.4g}; {result.windowing}")
     )
     grid.add_row(
         "Events", f"{result.parse.events:,} ({result.parse.malformed:,} malformed lines skipped)"
@@ -565,7 +601,7 @@ def _print_analysis(result: AnalysisResult, top: int) -> None:
         )
     console.print(Panel(grid, title="Analysis", expand=False))
 
-    risky = [w for w in ranked if w.risk.level is not RiskLevel.LOW][:top]
+    risky = [w for w in result.riskiest(top) if w.risk.level is not RiskLevel.LOW]
     if not risky:
         console.print(Text("No window rose above LOW risk.", style="green"))
     else:
@@ -583,7 +619,7 @@ def _print_analysis(result: AnalysisResult, top: int) -> None:
                 Text(signals),
             )
         console.print(table)
-        console.print(Panel(_details(risky[0]), title=f"Riskiest window: {_when(risky[0])}"))
+        console.print(Panel(_details(risky[0]), title=Text(f"Riskiest window: {_when(risky[0])}")))
     console.print(Text(HONESTY, style="dim"))
 
 
@@ -614,7 +650,7 @@ def _details(w: WindowReport) -> Group:
                 f"{ev.timestamp:%H:%M:%S}" if ev.timestamp else "-",
                 Text(ev.level, style=LEVEL_STYLES[ev.level]),
                 Text(ev.service or "-"),
-                Text(ev.message),
+                Text(ev.message + (f"  (x{ev.repeats})" if ev.repeats > 1 else "")),
             )
         parts.append(related)
     if e is not None and e.recommendations:
@@ -632,7 +668,7 @@ def _alert(report: WindowReport) -> Panel:
     level = report.risk.level
     return Panel(
         _details(report),
-        title=f"{level} {report.risk.score}/100: {_when(report)}",
+        title=Text(f"{level} {report.risk.score}/100: {_when(report)}"),
         border_style=RISK_STYLES[level],
     )
 

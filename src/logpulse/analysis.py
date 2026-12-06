@@ -51,13 +51,40 @@ class Analyzer:
         self._history: deque[Window] = deque(maxlen=BURST_LOOKBACK)
         self._notable: deque[LogEvent] = deque(maxlen=RECENT_NOTABLE)
         self._run = 0
+        # Sessions come in order of first appearance, not one after another in time, so
+        # "anomalous windows in a row" would chain unrelated sessions: the signal stays 0.
+        self._sessions = bundle.config.windows.mode == "session"
+        windows = bundle.config.windows
+        self._size = timedelta(seconds=windows.size_seconds)
+        self._step = (
+            self._size if windows.mode == "fixed" else timedelta(seconds=windows.step_seconds)
+        )
+        self._run_start: datetime | None = None  # start of the current anomalous run
+        self._last_start: datetime | None = None  # start of the previous anomalous window
+
+    def _run_length(self, window: Window, is_anomaly: bool) -> int:
+        """Anomalous windows in a row ending here, in non-overlapping window lengths.
+
+        Counted in time, not in emitted windows: one burst lies in size/step overlapping
+        sliding windows, which must not count as a run of its own. A missing window (empty
+        windows are not emitted) or a normal one ends the run.
+        """
+        start = window.start
+        if not is_anomaly or self._sessions or start is None:
+            self._run_start = self._last_start = None
+            return 0
+        if self._last_start is None or start - self._last_start > self._step:
+            self._run_start = start
+        self._last_start = start
+        assert self._run_start is not None
+        return 1 + int((start - self._run_start) / self._size)
 
     def report(self, window: Window) -> WindowReport:
         row = self.bundle.features.transform([*self._history, window])[-1]
         self._history.append(window)
         score = float(self.bundle.detector.score(row.reshape(1, -1))[0])
         is_anomaly = score > self.threshold
-        self._run = self._run + 1 if is_anomaly else 0
+        self._run = self._run_length(window, is_anomaly)
         signals = WindowSignals(
             anomaly_score=score,
             threshold=self.threshold,

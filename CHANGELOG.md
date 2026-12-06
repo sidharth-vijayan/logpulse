@@ -30,9 +30,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - `logpulse report PATH -m MODEL -o report.html|.md|.json`: self-contained HTML report with an inline SVG risk timeline, or Markdown, or JSON.
 - `logpulse watch PATH -m MODEL`: follows a growing log through rotation and truncation and alerts on risky windows, with a cooldown for repeats.
 
+- `scripts/demo.py`: reproducible demo on a synthetic web-service log with a database incident; output in `docs/demo/`.
+- Opt-in alarm threshold `model.threshold_mads`: median + k median absolute deviations of out-of-fold scores (more recall, less precision).
+- `docs/detector-study.md`: why z-score never alarms on BGL, why Isolation Forest collapses on HDFS, and what changed.
+
 ### Changed
 - Default detector is PCA (Isolation Forest can't flag values beyond its training range; see docs/DECISIONS.md #12).
 - Thresholds use 5-fold out-of-fold scores instead of the newest 20% of training windows; the burst feature compares with the median, not the mean, of the previous 10 windows.
+- No burst feature for session windows (their predecessors are unrelated sessions): PCA on HDFS F1 0.587 -> 0.672, PR-AUC 0.764 -> 0.929.
 
 ### Fixed
 - BGL lines without the repeated node field (306 FATAL `Kill job ... timed out` events) were skipped as malformed.
@@ -45,6 +50,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 - PCA divided by zero when every training window was identical.
 - Characters the console can't encode no longer crash the CLI.
 - `default_year` is limited to four digits; an invalid custom `timestamp_format` is rejected when the config loads.
+
+- Session mode no longer counts unrelated sessions as "anomalous windows in a row".
+- The riskiest-windows lists in `analyze` and in reports showed one incident several times through overlapping sliding windows; they now list distinct stretches of time.
+- Identical potential contributing factors are collapsed into one entry with a count.
+- mypy failed on Python 3.11 (older numpy stubs) in CI.
+
+- Brackets in log-derived text (session keys, format names) were read as Rich markup: crashes or silently mangled output.
+- Template text reached the suggestion rules without the 2,000-character cap (quadratic on very long lines).
+- "Anomalous windows in a row" counted one burst once per overlapping sliding window and chained bursts across gaps; it now counts non-overlapping window lengths and resets at a gap.
+- A flood of warnings hid later CRITICAL events from a window's explanation; the kept events now favour severity, and services are counted over all of them.
+- Identical training windows made rounding noise cross the threshold, flagging every window.
+- A log without timestamps gave an empty, clean result (exit 0) and a misleading training error; both now exit 2 and say why.
+- Unwritable output paths, a NaN `--threshold`, `--window` on session models, `--fail-on low` and a labels CSV without the expected columns now exit 2 with a message instead of a traceback.
 
 ### Security
 - Terminal control sequences and lone surrogates in log text are replaced before display.

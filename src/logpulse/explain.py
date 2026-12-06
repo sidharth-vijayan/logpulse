@@ -86,7 +86,7 @@ def explain_window(
     )
     # A missing template describes something that did not happen: it must not trigger advice.
     texts = [e.message.partition("\n")[0][:MAX_MATCH_CHARS] for e in window.notable]
-    texts += [d.template for d in top if d.count]
+    texts += [d.template[:MAX_MATCH_CHARS] for d in top if d.count]
     advice = dict.fromkeys(
         rule.advice
         for rule in config.recommendations
@@ -96,7 +96,7 @@ def explain_window(
         top_templates=top,
         related_events=_related_events(window, before, config),
         co_occurring=[_text(templates, p) for p in list(partners)[:MAX_CO_OCCURRING]],
-        services=dict(Counter(_service(e) or "unknown" for e in window.notable).most_common()),
+        services=dict(window.services.most_common()),
         recommendations=list(advice)[: config.max_recommendations],
     )
 
@@ -137,18 +137,33 @@ def _related_events(
 ) -> list[RelatedEvent]:
     """Events during the window first, then before it; within each, most severe and recent."""
     limit = config.max_related_events
-    during = heapq.nlargest(limit, window.notable, key=_priority)
-    earlier: list[LogEvent] = []
+    during = _distinct(window.notable, "during", limit)
+    earlier: list[RelatedEvent] = []
     start = window.start
     if start is not None:
         since = start - timedelta(minutes=config.related_minutes)
-        candidates = (
+        candidates = [
             e
             for e in before
             if e.level in _SEVERITY and e.timestamp is not None and since <= e.timestamp < start
-        )
-        earlier = heapq.nlargest(limit - len(during), candidates, key=_priority)
-    return [_related(e, "during") for e in during] + [_related(e, "before") for e in earlier]
+        ]
+        earlier = _distinct(candidates, "before", limit - len(during))
+    return during + earlier
+
+
+def _distinct(
+    events: Sequence[LogEvent], when: Literal["before", "during"], limit: int
+) -> list[RelatedEvent]:
+    """Highest-priority events first; identical messages collapse into one with a count."""
+    kept: dict[tuple[Level, str | None, str], RelatedEvent] = {}
+    for event in sorted(events, key=_priority, reverse=True):
+        related = _related(event, when)
+        key = (related.level, related.service, related.message)
+        if key in kept:
+            kept[key].repeats += 1
+        elif len(kept) < limit:
+            kept[key] = related
+    return list(kept.values())
 
 
 def _priority(event: LogEvent) -> tuple[int, datetime, int]:

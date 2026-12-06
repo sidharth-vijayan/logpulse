@@ -49,13 +49,13 @@ def describe_windows(config: WindowConfig) -> str:
     return f"sliding {config.size_seconds} s windows every {config.step_seconds} s"
 
 
-def fit_detector(X: Matrix, name: str, quantile: float) -> Detector:
+def fit_detector(X: Matrix, name: str, quantile: float, mads: float | None = None) -> Detector:
     """Fit on all of ``X``; set the alarm threshold from out-of-fold scores.
 
     ``X`` is cut into CALIBRATION_FOLDS contiguous blocks and each block is scored by a model
     fitted on the others, so every training window gets an out-of-sample score and the
-    threshold is the ``quantile`` of all of them. Scoring the windows a model was fitted on
-    is optimistic, and a single small held-out slice turns a 99th percentile into a guess
+    threshold comes from all of them (``Detector.set_threshold``). Scoring the windows a model
+    was fitted on is optimistic, and a small held-out slice turns a 99th percentile into a guess
     (24 calibration windows gave 23% false alarms on a small log during development).
     """
     if len(X) < MIN_TRAINING_WINDOWS:
@@ -69,7 +69,7 @@ def fit_detector(X: Matrix, name: str, quantile: float) -> Detector:
         others[block] = False
         scores[block] = make_detector(name).fit(X[others]).score(X[block])
     detector = make_detector(name).fit(X)
-    detector.set_threshold(scores, quantile)
+    detector.set_threshold(scores, quantile, mads)
     return detector
 
 
@@ -94,9 +94,10 @@ def train(
     windows: list[Window], miner: TemplateMiner, config: Config, fmt: str, source: str
 ) -> ModelBundle:
     """Fit the configured detector on ``windows``, assumed to be (mostly) normal activity."""
-    space = FeatureSpace.fit(windows)
+    space = FeatureSpace.fit(windows, sessions=config.windows.mode == "session")
     X = space.transform(windows)
-    detector = fit_detector(X, config.model.detector, config.model.threshold_quantile)
+    model = config.model
+    detector = fit_detector(X, model.detector, model.threshold_quantile, model.threshold_mads)
     return ModelBundle(
         config=config,
         format=fmt,

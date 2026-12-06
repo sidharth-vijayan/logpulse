@@ -246,3 +246,45 @@ def test_model_path_is_required(tmp_path: Path, command: str) -> None:
     result = runner.invoke(app, [command, str(log)])
     assert result.exit_code == 2
     assert "Missing option" in result.output
+
+
+def test_log_text_is_never_read_as_markup(tmp_path: Path) -> None:
+    # The session key ends up in titles; Rich used to read "[a-f0-9-]" as a style tag.
+    config = tmp_path / "sessions.yaml"
+    config.write_text("windows:\n  mode: session\n  session_key: 'blk_[a-f0-9-]+'\n")
+    model = tmp_path / "sessions.joblib"
+    log = str(DATA / "hdfs_sample.log")
+    trained = runner.invoke(app, ["train", log, "-c", str(config), "-o", str(model)])
+    assert trained.exit_code == 0, trained.output
+    result = runner.invoke(app, ["analyze", log, "-m", str(model)])
+    assert result.exit_code == 0, result.output
+    assert "sessions keyed by blk_[a-f0-9-]+" in result.output
+    window = runner.invoke(app, ["analyze", log, "-m", str(model), "--window", "60"])
+    assert window.exit_code == 2
+    assert "sessions" in window.output
+
+
+def test_bad_options_and_outputs_exit_2_before_analysing(
+    tmp_path: Path, minute_model: Path
+) -> None:
+    log = str(DATA / "hdfs_sample.log")
+    base = ["analyze", log, "-m", str(minute_model)]
+    assert "finite" in runner.invoke(app, [*base, "--threshold", "nan"]).output
+    assert runner.invoke(app, [*base, "--fail-on", "low"]).exit_code == 2
+    missing = tmp_path / "nodir" / "r.html"
+    report = runner.invoke(app, ["report", log, "-m", str(minute_model), "-o", str(missing)])
+    assert report.exit_code == 2
+    assert "does not exist" in report.output
+    train = runner.invoke(app, ["train", log, "-o", str(tmp_path)])
+    assert train.exit_code == 2
+    assert "is a directory" in train.output
+
+
+def test_a_log_without_timestamps_is_an_error_not_a_clean_result(
+    tmp_path: Path, minute_model: Path
+) -> None:
+    log = tmp_path / "no_time.jsonl"
+    log.write_text('{"level": "fatal", "msg": "kernel panic"}\n' * 20)
+    result = runner.invoke(app, ["analyze", str(log), "-m", str(minute_model), "-f", "json"])
+    assert result.exit_code == 2
+    assert "timestamps" in result.output

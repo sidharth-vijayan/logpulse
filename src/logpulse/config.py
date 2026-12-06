@@ -138,9 +138,12 @@ class WindowConfig(_Strict):
 
 class ModelConfig(_Strict):
     detector: Literal["zscore", "iforest", "pca"] = "pca"
-    # Threshold = this quantile of out-of-fold scores on training windows, i.e. the share of
-    # normal-looking windows allowed to score below it (0.99 -> ~1% false alarms on normal data).
+    # Alarm threshold from out-of-fold scores of training windows: this quantile of them, i.e.
+    # the share of normal windows allowed below it (0.99 -> ~1% false alarms on normal data)...
     threshold_quantile: float = Field(0.99, gt=0, lt=1)
+    # ...or, when set, their median + this many median absolute deviations: more recall, less
+    # precision (docs/detector-study.md); the quantile stays the fallback when the MAD is 0.
+    threshold_mads: float | None = Field(None, gt=0)
 
 
 class RiskWeights(_Strict):

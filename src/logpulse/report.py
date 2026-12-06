@@ -5,7 +5,6 @@ HTML charts are inline SVG drawn here, so a report needs no JavaScript, fonts or
 
 from __future__ import annotations
 
-import heapq
 import math
 import re
 from collections import Counter
@@ -58,7 +57,7 @@ def write_report(result: AnalysisResult, path: Path) -> None:
 def _context(result: AnalysisResult) -> dict[str, object]:
     windows = result.windows
     levels = Counter(w.risk.level for w in windows)
-    top = heapq.nlargest(TOP_WINDOWS, windows, key=lambda w: w.risk.score)  # ties: earliest
+    top = result.riskiest(TOP_WINDOWS)  # distinct stretches of time; ties: earliest
     starts = [w.start for w in windows if w.start is not None]
     ends = [w.end for w in windows if w.end is not None]
     span = "-"

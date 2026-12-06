@@ -68,7 +68,7 @@ def test_notable_keeps_only_the_first_20_warn_or_worse_events() -> None:
     assert window.notable == [e for e in events if e.level is Level.WARN][:20]
 
 
-def test_absorb_adds_counts_and_caps_notable() -> None:
+def test_absorb_adds_counts_and_keeps_the_most_severe_notable_events() -> None:
     warnings = [event(i, Level.WARN, template_id=1) for i in range(15)]
     critical = [event(i, Level.CRITICAL, template_id=2, label="FATAL") for i in range(10)]
     first, second = Window(key="a"), Window(key="b")
@@ -80,7 +80,11 @@ def test_absorb_adds_counts_and_caps_notable() -> None:
     assert first.counts == Counter({1: 15, 2: 10})
     assert (first.total, first.errors, first.warnings, first.critical) == (25, 10, 15, 10)
     assert first.labelled == 10
-    assert first.notable == warnings + critical[:5]
+    # Capped at NOTABLE_LIMIT (20), and the later CRITICAL events push out warnings.
+    assert len(first.notable) == 20
+    kept = [e for e in first.notable if e.level is Level.CRITICAL]
+    assert sorted(kept, key=lambda e: e.timestamp or 0) == critical
+    assert first.services == Counter({"unknown": 25})
 
 
 def test_sliding_windows_overlap() -> None:

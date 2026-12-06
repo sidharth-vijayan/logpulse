@@ -97,6 +97,7 @@ class RelatedEvent(BaseModel):
     message: str  # first line only
     line_no: int
     when: Literal["before", "during"]  # relative to the window
+    repeats: int = 1  # identical messages (same level and service) collapsed into this one
 
 
 class Explanation(BaseModel):
@@ -134,3 +135,24 @@ class AnalysisResult(BaseModel):
     analyzed_at: datetime
     parse: ParseStats
     windows: list[WindowReport]  # in time order
+
+    def riskiest(self, n: int) -> list[WindowReport]:
+        """The ``n`` highest-risk windows (ties: earliest first). Sliding windows overlap, so
+        one that overlaps a window already picked is skipped: each entry is its own stretch
+        of time rather than the same incident seen through neighbouring windows."""
+        ranked = sorted(self.windows, key=lambda w: w.risk.score, reverse=True)
+        if not self.windowing.startswith("sliding"):
+            return ranked[:n]
+        picked: list[WindowReport] = []
+        for w in ranked:
+            if len(picked) == n:
+                break
+            if not any(_overlap(w, p) for p in picked):
+                picked.append(w)
+        return picked
+
+
+def _overlap(a: WindowReport, b: WindowReport) -> bool:
+    if a.start is None or a.end is None or b.start is None or b.end is None:
+        return False
+    return a.start < b.end and b.start < a.end

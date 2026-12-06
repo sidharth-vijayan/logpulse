@@ -154,7 +154,10 @@ def window_labels(windows: Sequence[Window], labels_file: Path | None) -> NDArra
     if labels_file is None:
         return np.array([w.labelled > 0 for w in windows], dtype=bool)
     with labels_file.open(newline="", encoding="utf-8") as f:
-        anomalous = {row["BlockId"] for row in csv.DictReader(f) if row["Label"] == "Anomaly"}
+        reader = csv.DictReader(f)
+        if not {"BlockId", "Label"} <= set(reader.fieldnames or ()):
+            raise ValueError(f"{labels_file}: expected columns BlockId and Label")
+        anomalous = {row["BlockId"] for row in reader if row["Label"] == "Anomaly"}
     return np.array([w.key in anomalous for w in windows], dtype=bool)
 
 
@@ -190,7 +193,9 @@ def run_benchmark(
     y = window_labels(windows, labels)
     n_train = int(len(windows) * TRAIN_SHARE)
     train_rows = np.flatnonzero(~y[:n_train])
-    space = FeatureSpace.fit(windows[i] for i in train_rows)
+    space = FeatureSpace.fit(
+        (windows[i] for i in train_rows), sessions=spec.windows.mode == "session"
+    )
     X = space.transform(windows)  # all windows, in order, so "burst" sees real history
     X_train, X_test, y_test = X[train_rows], X[n_train:], y[n_train:]
     both_classes = 0 < y_test.sum() < len(y_test)
@@ -198,7 +203,8 @@ def run_benchmark(
     metrics = []
     for name in detectors:
         started = perf_counter()
-        detector = fit_detector(X_train, name, config.model.threshold_quantile)
+        model = config.model
+        detector = fit_detector(X_train, name, model.threshold_quantile, model.threshold_mads)
         fit_seconds = perf_counter() - started
         assert detector.threshold is not None
         scores = detector.score(X_test)

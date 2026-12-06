@@ -156,7 +156,7 @@ Counts are log-scaled first because a jump from 0 to 5 matters more than one fro
 
 ## 13. Evaluation protocol (2026-12-01)
 
-**Chosen:** windows in time order; the first 60% form the training period and the rest the test set. Detectors are fitted only on the *normal* windows of the training period (semi-supervised, like training on a period known to be healthy), and the threshold comes from out-of-fold scores on those training windows (#12). Test labels are used only to compute precision, recall, F1, ROC-AUC and PR-AUC, plus an "oracle F1": the best F1 over all thresholds, picked with the test labels. It is labelled as unreachable and shown only to separate a weak ranking from a badly placed threshold. HDFS: one window per block, labelled by LogHub's block labels. BGL: 60-minute windows every 30 minutes, anomalous if any line in it is labelled. Latency is measured as featurise + score for one window at a time, the path live monitoring takes.
+**Chosen:** windows in time order; the first 60% form the training period and the rest the test set. Detectors are fitted only on the *normal* windows of the training period (semi-supervised, like training on a period known to be healthy), and the threshold comes from out-of-fold scores on those training windows (#12; rule options in #22). Test labels are used only to compute precision, recall, F1, ROC-AUC and PR-AUC, plus an "oracle F1": the best F1 over all thresholds, picked with the test labels. It is labelled as unreachable and shown only to separate a weak ranking from a badly placed threshold. HDFS: one window per block, labelled by LogHub's block labels. BGL: 60-minute windows every 30 minutes, anomalous if any line in it is labelled. Latency is measured as featurise + score for one window at a time, the path live monitoring takes.
 
 **Why:** a chronological split is what deployment looks like (you train on the past and score the future); a random split leaks future patterns into training. PR-AUC is reported next to ROC-AUC because anomalies are rare in HDFS (about 3% of blocks), where ROC-AUC can look good while precision is poor.
 
@@ -248,3 +248,50 @@ An independent review of the week 1-3 code found bugs that were then reproduced 
 - **Wrong results:** `took 5.` and `peer 10.0.0.1.` (a number or IP ending a sentence) were not masked. A single future-dated timestamp swallowed every later event into one window: a jump back of more than max(window, 1 hour) now restarts windowing. Custom formats named like a built-in now replace it in detection too. More level names are understood (`Information`, pino's numeric levels).
 - **Security:** `analyze`, `report` and `watch` require `--model-path`. Models are pickles, so one is never loaded implicitly from the current directory.
 - **Config:** `default_year` must have four digits, and a custom `timestamp_format` is checked when the config loads instead of silently yielding no timestamps.
+
+---
+
+## 21. Real-data validation of analyze, report and watch (2026-12-06)
+
+**Done:** default-settings models trained on the first 60% of BGL (2.8M lines, incidents included) and of the first 3M HDFS lines, then `analyze` and `report` run on the rest. Ground truth came from LogHub's labels: a BGL window counts as labelled if any of its lines is, and an HDFS session if its block is.
+
+**Findings:**
+- **BGL, risk score vs labels:** risk ≥ MODERATE had precision 0.62, recall 0.79, F1 0.70. The detector's own alarm had F1 0.02, because it was trained on data containing the incidents. The transparent rules do most of the work, which supports making the score from several signals (#16) rather than from the detector alone. With 60-minute windows every 30 minutes the picture is the same: F1 0.72 (precision 0.73, recall 0.70).
+- **HDFS sessions on a slice:** every one of the 34,175 blocks that crossed the cut between training and analysis lines was flagged, while only 0.6% of the blocks starting after it were. Half-sessions look anomalous, and their counterparts at the end of the training slice inflate the threshold. Not a code bug, but a limit of session mode: now in the README.
+- **HDFS with time windows:** all 226 five-minute windows of the analysis slice were LOW and not anomalous, and all 226 contain lines of some anomalous block. HDFS is busy enough that a few bad blocks among thousands per window barely change its template counts, so HDFS needs session mode (the benchmark setting) and labels can't be judged per time window there.
+- **Fixed:** in session mode, "anomalous windows in a row" chained unrelated blocks, since sessions are ordered by first appearance, not by time: that signal is now always 0 for sessions. The top-windows lists in the CLI and the reports showed the same incident several times through overlapping sliding windows: they now list distinct stretches of time. Identical contributing-factor messages (four copies of `idoproxy communication failure: socket closed` in one second) are collapsed into one with a count.
+- **watch, live:** replaying 60,000 BGL lines (2.6 days of log) into a growing file at about 6,000 lines/s, `watch` alerted HIGH at 00:18 and CRITICAL at 00:24 on the 2005-11-29 incident, whose riskiest window `analyze` places at 00:30-00:35. It starts at the end of the file, like `tail -f`, so lines written while the model loads are not read (use `--from-start`). Two CRITICAL alerts a minute apart for one incident showed that the cooldown key (the leading template) can change between windows of the same incident: a candidate for a coarser key.
+- **Scale:** 1.9M BGL lines took about 3.5 minutes to analyse and 1M HDFS lines about 2.7 minutes. HTML reports stay under 200 KB at 99k windows; JSON output lists every window (230 MB at 99k sessions) and is documented as such rather than trimmed.
+
+---
+
+## 22. Detector study: no burst for sessions, MAD threshold opt-in (2026-12-06)
+
+**Question:** why does z-score never alarm on BGL, why does Isolation Forest collapse on HDFS, and can a label-free threshold close the gap to the oracle F1?
+
+**Method:** feature, calibration and threshold-rule variants are compared on a validation split inside the training period (fit on its first 75%, measure on its last 25%). Test metrics are recorded but never used to choose. Details and tables: [detector-study.md](detector-study.md).
+
+**Chosen:**
+- **No burst feature for sessions** (default). Each session's predecessors are unrelated blocks. Dropping the feature raised validation F1 on HDFS (0.498 to 0.563). The re-run benchmark moved PCA from F1 0.587 to 0.672 and PR-AUC from 0.764 to 0.929. Time windows are unchanged.
+- **`threshold_mads`** (opt-in): median + k·MAD of out-of-fold scores. It beat the 0.99 quantile on validation for PCA on both datasets and makes z-score alarm on BGL.
+
+**Rejected as default: the MAD threshold.** It halves alarm precision on BGL (1.00 to 0.61) and doubled false alarms on the synthetic test log. A quantile also means something an operator can check ("about 1% of normal windows alarm"), and the best k differed between datasets (5 vs 10).
+
+**Finding:** Isolation Forest's HDFS ranking depends on the data it is fitted on, not on the seed:
+- ROC-AUC is 0.87 when it is fitted on all normal training sessions, against 0.97-0.99 on the oldest 80%.
+- Half of the older normal sessions contain a WARN template that never appears in the newest 20% or in the test period.
+
+After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, but it is not recommended.
+
+---
+
+## 23. Second independent bug hunt (2026-12-06)
+
+**Done:** a report-only review of week 4 found nine issues. Each was reproduced, fixed and covered by a test (CHANGELOG, Fixed). The ones that change behaviour:
+- **Run length.** "Anomalous windows in a row" is now measured in non-overlapping window lengths and resets at a gap. One burst used to count as up to five windows in a row with 1-minute sliding steps.
+- **Notable events.** The events kept per window favour severity, so a flood of warnings can't hide a later CRITICAL event.
+- **Tolerance.** Thresholds get a 1e-9 relative tolerance, so rounding noise no longer flags identical windows.
+- **No timestamps.** A log with no timestamps is an error (exit 2), not a clean result.
+
+**Re-checked:** the BGL risk-score validation (#21) gives the same numbers after these changes: risk ≥ MODERATE F1 0.695 on 5-minute windows and 0.717 on hourly ones. The HDFS session-slice artifact is unchanged too (34,176 cut-crossing blocks flagged).
+
