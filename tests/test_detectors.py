@@ -57,7 +57,7 @@ def test_calibrate_sets_threshold_and_median() -> None:
     assert detector.threshold is None and detector.median_ is None
     scores = detector.score(CALIBRATION)
     assert detector.calibrate(CALIBRATION, 0.99) == detector.threshold
-    assert detector.threshold == np.quantile(scores, 0.99)
+    assert detector.threshold == pytest.approx(np.quantile(scores, 0.99), rel=1e-8)
     assert detector.median_ == np.median(scores)
 
 
@@ -95,7 +95,9 @@ def test_detectors_match_the_config_choices() -> None:
 def test_threshold_is_median_plus_mads_with_a_quantile_fallback() -> None:
     detector = make_detector("zscore")
     scores = np.array([1.0, 2.0, 3.0, 4.0, 100.0])  # median 3, MAD 1
-    assert detector.set_threshold(scores, 0.5, mads=10) == 13.0
+    assert detector.set_threshold(scores, 0.5, mads=10) == pytest.approx(13.0)
     assert detector.median_ == 3.0
     ties = np.array([0.0, 0.0, 0.0, 5.0])  # MAD 0: the median rule would alarm above 0
-    assert detector.set_threshold(ties, 0.5, mads=10) == np.quantile(ties, 0.5)
+    assert detector.set_threshold(ties, 0.5, mads=10) == pytest.approx(
+        np.quantile(ties, 0.5), abs=1e-8
+    )

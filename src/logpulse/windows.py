@@ -19,7 +19,7 @@ EPOCH = datetime(1970, 1, 1)
 NOTABLE_LIMIT = 20  # warning-or-worse events kept per window for explanations
 MAX_LATE_SECONDS = 3600  # later than this (or than a window) behind = clock jump: restart
 _ERROR_LEVELS = frozenset({Level.ERROR, Level.CRITICAL})
-_NOTABLE_LEVELS = frozenset({Level.WARN, Level.ERROR, Level.CRITICAL})
+_SEVERITY = {Level.WARN: 0, Level.ERROR: 1, Level.CRITICAL: 2}  # the notable levels
 
 
 @dataclass(slots=True)
@@ -35,7 +35,10 @@ class Window:
     warnings: int = 0
     critical: int = 0
     labelled: int = 0  # events carrying a ground-truth anomaly label (BGL): evaluation only
-    notable: list[LogEvent] = field(default_factory=list)  # first NOTABLE_LIMIT WARN+ events
+    # Up to NOTABLE_LIMIT WARN+ events, the most severe first: a flood of warnings must not
+    # hide the CRITICAL event that came after it.
+    notable: list[LogEvent] = field(default_factory=list)
+    services: Counter[str] = field(default_factory=Counter)  # WARN+ events per service, all
 
     def add(self, event: LogEvent) -> None:
         self.total += 1
@@ -47,8 +50,9 @@ class Window:
                 self.critical += 1
         elif event.level is Level.WARN:
             self.warnings += 1
-        if event.level in _NOTABLE_LEVELS and len(self.notable) < NOTABLE_LIMIT:
-            self.notable.append(event)
+        if event.level in _SEVERITY:
+            self.services[event.process or event.host or "unknown"] += 1
+            self._keep(event)
         if event.extra.get("label", "-") != "-":
             self.labelled += 1
 
@@ -59,7 +63,17 @@ class Window:
         self.warnings += other.warnings
         self.critical += other.critical
         self.labelled += other.labelled
-        self.notable.extend(other.notable[: NOTABLE_LIMIT - len(self.notable)])
+        self.services.update(other.services)
+        for event in other.notable:
+            self._keep(event)
+
+    def _keep(self, event: LogEvent) -> None:
+        if len(self.notable) < NOTABLE_LIMIT:
+            self.notable.append(event)
+            return
+        weakest = min(range(NOTABLE_LIMIT), key=lambda i: _SEVERITY[self.notable[i].level])
+        if _SEVERITY[event.level] > _SEVERITY[self.notable[weakest].level]:
+            self.notable[weakest] = event
 
 
 def make_windows(events: Iterable[LogEvent], config: WindowConfig) -> Iterator[Window]:

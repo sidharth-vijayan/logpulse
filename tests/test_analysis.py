@@ -1,15 +1,16 @@
+from datetime import timedelta
 from pathlib import Path
 
 from conftest import T0, AppLog
 
-from logpulse.analysis import analyze
+from logpulse.analysis import Analyzer, analyze
 from logpulse.config import Config, WindowConfig
 from logpulse.parsing.formats import get_parser
 from logpulse.parsing.reader import read_lines
 from logpulse.parsing.templates import TemplateMiner
 from logpulse.pipeline import ModelBundle, mine_events, train
 from logpulse.schema import RISK_ORDER, ParseStats, RiskLevel
-from logpulse.windows import make_windows
+from logpulse.windows import Window, make_windows
 
 MINUTES = Config(windows=WindowConfig(mode="fixed", size_seconds=60))
 
@@ -76,3 +77,18 @@ def test_sessions_never_count_as_consecutive_anomalies() -> None:
         c for w in result.windows for c in w.risk.breakdown if c.signal == "consecutive_anomalies"
     ]
     assert run and all(c.points == 0 for c in run)
+
+
+def test_a_run_counts_time_not_overlapping_windows_and_ends_at_a_gap() -> None:
+    run = Analyzer.__new__(Analyzer)  # only the run-length state, no model needed
+    run._sessions, run._run_start, run._last_start = False, None, None
+    run._size, run._step = timedelta(minutes=5), timedelta(minutes=1)  # sliding 5 min / 1 min
+
+    def at(minute: int) -> int:
+        return run._run_length(Window(key="w", start=T0 + timedelta(minutes=minute)), True)
+
+    # One burst lies in five overlapping windows: still the first window of the run.
+    assert [at(m) for m in range(5)] == [1, 1, 1, 1, 1]
+    assert at(5) == 2  # anomalous for a whole further window length
+    assert at(50) == 1  # missing windows in between: a new run
+    assert run._run_length(Window(key="w", start=T0), False) == 0

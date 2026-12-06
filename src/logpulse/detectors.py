@@ -56,6 +56,9 @@ class Detector(ABC):
             self.threshold = median + mads * mad
         else:
             self.threshold = float(np.quantile(scores, quantile))
+        # Rounding noise must not cross the threshold: identical training windows give
+        # out-of-fold scores that differ only in the last bits.
+        self.threshold += 1e-9 * max(1.0, abs(self.threshold))
         self.median_ = median
         return self.threshold
 

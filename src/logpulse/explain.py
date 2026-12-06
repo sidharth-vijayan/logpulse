@@ -86,7 +86,7 @@ def explain_window(
     )
     # A missing template describes something that did not happen: it must not trigger advice.
     texts = [e.message.partition("\n")[0][:MAX_MATCH_CHARS] for e in window.notable]
-    texts += [d.template for d in top if d.count]
+    texts += [d.template[:MAX_MATCH_CHARS] for d in top if d.count]
     advice = dict.fromkeys(
         rule.advice
         for rule in config.recommendations
@@ -96,7 +96,7 @@ def explain_window(
         top_templates=top,
         related_events=_related_events(window, before, config),
         co_occurring=[_text(templates, p) for p in list(partners)[:MAX_CO_OCCURRING]],
-        services=dict(Counter(_service(e) or "unknown" for e in window.notable).most_common()),
+        services=dict(window.services.most_common()),
         recommendations=list(advice)[: config.max_recommendations],
     )
 

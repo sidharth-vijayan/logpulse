@@ -116,7 +116,10 @@ def test_services_count_notable_events_by_process_then_host() -> None:
         event("c", process="api"),
         event("d"),
     ]
-    services = explain(window({1: 3}, notable)).services
+    win = window({1: 3})
+    for e in notable:
+        win.add(e)
+    services = explain(win).services
     assert list(services.items()) == [("api", 2), ("h2", 1), ("unknown", 1)]
 
 

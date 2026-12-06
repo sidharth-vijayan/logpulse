@@ -154,7 +154,10 @@ def window_labels(windows: Sequence[Window], labels_file: Path | None) -> NDArra
     if labels_file is None:
         return np.array([w.labelled > 0 for w in windows], dtype=bool)
     with labels_file.open(newline="", encoding="utf-8") as f:
-        anomalous = {row["BlockId"] for row in csv.DictReader(f) if row["Label"] == "Anomaly"}
+        reader = csv.DictReader(f)
+        if not {"BlockId", "Label"} <= set(reader.fieldnames or ()):
+            raise ValueError(f"{labels_file}: expected columns BlockId and Label")
+        anomalous = {row["BlockId"] for row in reader if row["Label"] == "Anomaly"}
     return np.array([w.key in anomalous for w in windows], dtype=bool)
 
 

@@ -179,11 +179,12 @@ The detector alone barely tracks the labels in this setting, because training da
 - **Anomaly detection, not failure prediction.** An unusual window is not necessarily a failing system, and a failure that looks like normal traffic won't be flagged. Contributing factors are correlations in time, not causes.
 - **Trust model files like code.** Models are pickles (joblib, plus Drain3's jsonpickle state): loading one can run code. Only load models you trained.
 - **Input:** UTF-8 (with or without BOM). UTF-16 files, such as PowerShell 5.1's `>` redirection, are not decoded. There is no cap on line length.
+- **Timestamps:** time windows need them. Events before the first timestamped line are skipped, later ones without a timestamp join the current window, and a log with no timestamps at all is an error rather than an empty result.
 - **Time order:** windows assume roughly ordered timestamps. A late line joins the current window; a jump back of more than max(window, 1 hour) restarts windowing, which can split the windows around the jump. Year-less syslog timestamps get one fixed year, so a log spanning New Year goes backwards.
 - **Sessions** (HDFS block ids) are kept in memory until the input ends; `watch` needs a time-window model. Sessions must be complete: a log cut in the middle (a rotated file, or a slice) leaves half-sessions at both ends, which look anomalous and inflate the trained threshold.
 - **`watch`:** lines written in the last poll before a rotation can be missed; line numbers count from when watching started; the newest event is processed only when the next line arrives (it might still get continuation lines); cooldown keys are never forgotten (fine for days of running, not months).
 - **Reports:** the timeline's level bands use the default thresholds. JSON output lists every window, so it gets large on big logs (230 MB for 1M HDFS lines in session mode); the HTML report stays small (under 200 KB).
-- **z-score baseline:** under out-of-fold calibration its threshold can become too high to fire (recall 0 on BGL; see docs/DECISIONS.md #12). PCA is the default.
+- **z-score baseline:** with the default quantile threshold it never fires on BGL (recall 0; see [docs/detector-study.md](docs/detector-study.md)). PCA is the default; `threshold_mads` makes z-score usable at lower precision.
 
 ## Development
 
