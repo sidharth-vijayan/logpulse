@@ -6,6 +6,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 ## [Unreleased]
 
 ### Added
+- Model cards: `train` writes `model.json` beside the model, with the model's and the training log's sha256, the version, the git commit and the config.
+- `benchmark --track` logs one MLflow run per detector (metrics, config, data hashes, git commit). MLflow is an optional extra: `pip install -e ".[mlops]"`.
+- CI model quality gate: benchmarks the HDFS sample and fails if any detector's metrics fall below `results/ci-baseline.json` (`scripts/check_quality.py`).
 - `windows.session_idle_seconds`: closes a session after a quiet spell, which bounds memory and lets `watch` score session models live.
 
 ### Fixed

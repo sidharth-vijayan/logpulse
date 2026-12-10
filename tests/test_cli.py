@@ -127,6 +127,31 @@ def test_benchmark_on_the_hdfs_sample(tmp_path: Path) -> None:
     assert (tmp_path / "benchmarks.md").is_file()
 
 
+def test_benchmark_track_logs_one_mlflow_run_per_detector(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mlflow = pytest.importorskip("mlflow")  # optional extra: logpulse[mlops]
+    monkeypatch.chdir(tmp_path)  # the store and its artifacts land here, not in the repo
+    monkeypatch.setenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
+    log, labels = DATA / "hdfs_sample.log", DATA / "hdfs_sample_labels.csv"
+    args = ["benchmark", "-d", "hdfs", "--log", str(log), "--labels", str(labels)]
+    args += ["--results-dir", str(tmp_path), "--no-cache", "-m", "zscore,pca", "--track"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == 0, result.output
+    assert "Logged 2 MLflow runs" in result.output
+    runs = mlflow.search_runs(experiment_names=["logpulse-benchmarks"], output_format="list")
+    assert sorted(r.data.params["detector"] for r in runs) == ["pca", "zscore"]
+    assert all("f1" in r.data.metrics and "sha256.labels" in r.data.params for r in runs)
+
+
+def test_train_writes_a_model_card(tmp_path: Path) -> None:
+    out = tmp_path / "m.joblib"
+    result = runner.invoke(app, ["train", str(DATA / "bgl_sample.log"), "-o", str(out)])
+    assert result.exit_code == 0, result.output
+    assert "model card: m.json" in result.output
+    assert (tmp_path / "m.json").is_file()
+
+
 @pytest.mark.parametrize(
     ("args", "expected"),
     [

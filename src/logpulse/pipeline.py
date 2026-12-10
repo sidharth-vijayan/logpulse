@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import hashlib
+import json
+import subprocess
 from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from datetime import datetime
@@ -118,8 +121,52 @@ def train(
 
 
 def save_bundle(bundle: ModelBundle, path: Path) -> None:
+    """Save the model, plus a JSON model card beside it (``model.joblib`` -> ``model.json``).
+
+    The card says what the model is and what it was trained on, readable without unpickling
+    the model; its ``model_sha256`` ties it to this exact model file.
+    """
     path.parent.mkdir(parents=True, exist_ok=True)
     joblib.dump(bundle, path, compress=3)
+    card = {
+        "model_file": path.name,
+        "model_sha256": file_sha256(path),
+        "logpulse_version": bundle.logpulse_version,
+        "git_commit": git_commit(),
+        "created": bundle.created.isoformat(timespec="seconds"),
+        "format": bundle.format,
+        "detector": bundle.detector.name,
+        "threshold": bundle.detector.threshold,
+        "windows": describe_windows(bundle.config.windows),
+        "trained_on": bundle.trained_on,
+        "config": bundle.config.model_dump(mode="json"),
+    }
+    card_path(path).write_text(json.dumps(card, indent=2) + "\n", encoding="utf-8")
+
+
+def card_path(model: Path) -> Path:
+    return model.with_suffix(".json")
+
+
+def file_sha256(path: Path) -> str:
+    with path.open("rb") as stream:
+        return hashlib.file_digest(stream, "sha256").hexdigest()
+
+
+def git_commit() -> str | None:
+    """LogPulse's checked-out commit (``-dirty`` with local changes); None outside a git clone."""
+    try:
+        out = subprocess.run(
+            ["git", "describe", "--always", "--dirty", "--abbrev=40", "--exclude=*"],
+            capture_output=True,
+            text=True,
+            timeout=5,
+            check=True,
+            cwd=Path(__file__).parent,
+        )
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return out.stdout.strip() or None
 
 
 def load_bundle(path: Path) -> ModelBundle:

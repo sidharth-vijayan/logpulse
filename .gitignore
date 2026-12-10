@@ -17,3 +17,7 @@ htmlcov/
 # Large or generated artifacts (datasets, trained models)
 /data/
 /models/
+
+# MLflow tracking store (benchmark --track)
+mlflow.db
+mlruns/

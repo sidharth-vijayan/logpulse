@@ -296,3 +296,24 @@ After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, b
 
 **Re-checked:** the BGL risk-score validation (#21) gives the same numbers after these changes: risk ≥ MODERATE F1 0.695 on 5-minute windows and 0.717 on hourly ones. The HDFS session-slice artifact is unchanged too (34,176 cut-crossing blocks flagged).
 
+## 24. Hardening watch and session windows (2026-12-11)
+
+**Rotation:** when the watched path's `st_dev`/`st_ino` change, the old file is looked up by that identity in the same directory and read to its end before the new file. Lines written between the last poll and the rename used to be lost. **Rejected:** keeping the old file open (tail -F style), because Windows refuses to rename an open file and would break the writer's rotation.
+
+**Truncation:** the first 1 KB read is kept as a fingerprint; if the file's head no longer matches, it was truncated and regrown within one poll, which the size check alone misses. Filebeat fingerprints files the same way.
+
+**Alert cooldowns:** expired keys are pruned whenever the table doubles: O(1) amortised, and the table stays within twice the keys active in one cooldown. Forgetting an expired key changes nothing, since it would be let through anyway.
+
+**Session idle timeout:** `windows.session_idle_seconds` closes a session once the log's latest timestamp is that far past the session's last line. It bounds memory and lets `watch` score session models. Off by default: a block that resumes after the timeout becomes a second window, which would change the benchmark.
+
+## 25. MLOps: model cards, MLflow tracking, a CI quality gate (2026-12-11)
+
+**Chosen:**
+- **Model card** (`model.json` beside the model): hashes of the model and the training log, version, git commit, config. The provenance needs no new dependency, and it can be read without unpickling.
+- **MLflow** for `benchmark --track`, as an optional extra (`logpulse[mlops]`) so the CLI stays light. One run per detector, so the UI compares detectors side by side. Local store only; no server.
+- **Quality gate:** CI benchmarks the committed HDFS sample and compares it with `results/ci-baseline.json`. The sample run is deterministic (seeded Isolation Forest, fixed data), so the tolerance can be small (0.01); one missed session costs 0.059 recall.
+
+**Rejected:** DVC (the datasets are pinned by MD5 in `scripts/download_data.py` and hashed per run, which covers versioning here); an MLflow model registry and serving (LogPulse is a CLI that loads a local file); gating on the full datasets in CI (11M lines, too slow for every push).
+
+**Limits:** the gate's sample is small, so it catches breakage, not small accuracy changes. The baseline was recorded on Windows; the gate runs on Ubuntu, and the tolerance absorbs float differences across platforms.
+

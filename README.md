@@ -32,6 +32,7 @@ flowchart LR
 python -m venv .venv
 .venv\Scripts\activate            # Windows; elsewhere: source .venv/bin/activate
 pip install -e ".[dev]"
+pip install -e ".[mlops]"         # optional: MLflow, for benchmark --track
 ```
 
 Requires Python 3.11+.
@@ -51,6 +52,7 @@ logpulse watch /var/log/app.log -m models/app.joblib        # follow live, alert
 
 logpulse benchmark --dataset hdfs               # evaluate all detectors on LogHub HDFS_v1
 logpulse benchmark --dataset bgl -m iforest,pca # or a subset, on BGL
+logpulse benchmark --dataset hdfs --track       # also log the runs to MLflow (mlflow ui to browse)
 ```
 
 `analyze` prints the overall picture (windows scored, how many at each risk level, the peak), a table of the riskiest windows with their main signals, and for the riskiest one: why it scored what it did, the most unusual templates, potential contributing factors and suggestions. `--window` and `--threshold` override the trained values; `--format` overrides the trained format.
@@ -182,9 +184,15 @@ The detector alone barely tracks the labels in this setting, because training da
 - **Timestamps:** time windows need them. Events before the first timestamped line are skipped, later ones without a timestamp join the current window, and a log with no timestamps at all is an error rather than an empty result.
 - **Time order:** windows assume roughly ordered timestamps. A late line joins the current window; a jump back of more than max(window, 1 hour) restarts windowing, which can split the windows around the jump. Year-less syslog timestamps get one fixed year, so a log spanning New Year goes backwards.
 - **Sessions** (HDFS block ids) are kept in memory until the input ends, unless `windows.session_idle_seconds` closes them after a quiet spell; `watch` needs that setting to score sessions live. Sessions must be complete: a log cut in the middle (a rotated file, or a slice) leaves half-sessions at both ends, which look anomalous and inflate the trained threshold.
-- **`watch`:** lines written in the last poll before a rotation can be missed; line numbers count from when watching started; the newest event is processed only when the next line arrives (it might still get continuation lines); cooldown keys are never forgotten (fine for days of running, not months).
+- **`watch`:** after a rotation, the renamed file is drained only if it is still in the same directory (not yet compressed or moved); with copytruncate, lines written between the last poll and the truncation are lost; line numbers count from when watching started; the newest event is processed only when the next line arrives (it might still get continuation lines).
 - **Reports:** the timeline's level bands use the default thresholds. JSON output lists every window, so it gets large on big logs (230 MB for 1M HDFS lines in session mode); the HTML report stays small (under 200 KB).
 - **z-score baseline:** with the default quantile threshold it never fires on BGL (recall 0; see [docs/detector-study.md](docs/detector-study.md)). PCA is the default; `threshold_mads` makes z-score usable at lower precision.
+
+## Reproducibility and MLOps
+
+- **Model cards:** `train` writes `model.json` beside `model.joblib`: the model file's sha256, the training log's sha256, the LogPulse version and git commit, the detector and its threshold, and the full config. It can be read without unpickling the model.
+- **Experiment tracking:** `benchmark --track` logs one MLflow run per detector: metrics, the config, sha256 hashes of the log and labels, the environment and the git commit, plus `benchmarks.json`/`.md` as artifacts. The store is local (`mlflow.db`, or `MLFLOW_TRACKING_URI`); `mlflow ui` compares runs.
+- **Quality gate in CI:** every push benchmarks the committed HDFS sample (100 blocks, deterministic) with tracking on, and [scripts/check_quality.py](scripts/check_quality.py) fails the build if any detector's precision, recall, F1, ROC-AUC or PR-AUC fell more than 0.01 below [results/ci-baseline.json](results/ci-baseline.json). The MLflow store is kept as a build artifact. With 40 test sessions this catches changes that break detection; it does not measure accuracy on real logs (the full benchmarks above do).
 
 ## Development
 
@@ -194,7 +202,7 @@ mypy
 coverage run -m pytest && coverage report
 ```
 
-CI runs the same checks on Ubuntu (Python 3.11, 3.14) and Windows (3.14). Design decisions and their alternatives are recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
+CI runs the same checks on Ubuntu (Python 3.11, 3.14) and Windows (3.14), plus the model quality gate. After a deliberate change in results, refresh the baseline: run the gate's benchmark command (see `.github/workflows/ci.yml`) and copy its `benchmarks.json` over `results/ci-baseline.json`. Design decisions and their alternatives are recorded in [docs/DECISIONS.md](docs/DECISIONS.md).
 
 ## Credits
 

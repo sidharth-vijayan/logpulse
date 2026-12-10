@@ -1,0 +1,60 @@
+{
+  "hdfs": {
+    "dataset": "hdfs",
+    "windowing": "sessions keyed by blk_-?\\d+",
+    "lines": 4026,
+    "templates": 22,
+    "train_windows": 57,
+    "test_windows": 40,
+    "test_anomaly_rate": 0.425,
+    "parse_seconds": 0.3,
+    "metrics": [
+      {
+        "detector": "zscore",
+        "precision": 0.0,
+        "recall": 0.0,
+        "f1": 0.0,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "best_f1_oracle": 1.0,
+        "threshold": 35.87637725886989,
+        "fit_seconds": 0.001,
+        "latency_ms_p50": 0.014,
+        "latency_ms_p95": 0.022
+      },
+      {
+        "detector": "iforest",
+        "precision": 1.0,
+        "recall": 0.7647058823529411,
+        "f1": 0.8666666666666667,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "best_f1_oracle": 1.0,
+        "threshold": 0.5000000009999993,
+        "fit_seconds": 2.159,
+        "latency_ms_p50": 22.652,
+        "latency_ms_p95": 30.693
+      },
+      {
+        "detector": "pca",
+        "precision": 1.0,
+        "recall": 0.058823529411764705,
+        "f1": 0.1111111111111111,
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "best_f1_oracle": 1.0,
+        "threshold": 34.83724881327371,
+        "fit_seconds": 0.015,
+        "latency_ms_p50": 0.488,
+        "latency_ms_p95": 0.604
+      }
+    ],
+    "created": "2026-12-11T00:55:11",
+    "environment": {
+      "python": "3.14.4",
+      "scikit-learn": "1.9.1",
+      "logpulse": "0.1.0",
+      "os": "Windows-11"
+    }
+  }
+}
