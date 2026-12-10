@@ -112,6 +112,28 @@ def test_rotation_by_rename_is_followed_into_the_new_file(tmp_path: Path) -> Non
         assert take(lines, 2) == ["unfinished", "first line of the new file"]
 
 
+def test_lines_the_rotated_file_got_after_the_last_poll_are_not_lost(tmp_path: Path) -> None:
+    path = tmp_path / "app.log"
+    path.write_bytes(b"")
+    with following(path, poll_seconds=0.5) as lines:  # the rotation lands within one poll
+        append(path, b"before\n")
+        assert take(lines, 1) == ["before"]
+        append(path, b"late one\nlate two\n")  # unseen: follow() is waiting out its poll
+        path.rename(tmp_path / "app.log.1")
+        path.write_bytes(b"new\n")
+        assert take(lines, 3) == ["late one", "late two", "new"]
+
+
+def test_truncation_regrown_past_the_read_position_within_one_poll(tmp_path: Path) -> None:
+    path = tmp_path / "app.log"
+    path.write_bytes(b"")
+    with following(path, poll_seconds=0.5) as lines:
+        append(path, b"short\n")
+        assert take(lines, 1) == ["short"]
+        path.write_bytes(b"a longer first line\n")  # same file, longer: only its head differs
+        assert take(lines, 1) == ["a longer first line"]
+
+
 def test_missing_file_is_waited_for_and_read_from_its_start(tmp_path: Path) -> None:
     path = tmp_path / "app.log"
     with following(path) as lines:
@@ -162,3 +184,14 @@ def test_alert_gate_keys_are_independent() -> None:
     assert not gate.allow("db", RiskLevel.HIGH)
     assert gate.allow("api", RiskLevel.CRITICAL)
     assert not gate.allow("db", RiskLevel.HIGH)  # api's escalation does not reopen db
+
+
+def test_alert_gate_forgets_keys_whose_cooldown_is_over() -> None:
+    now = 0.0
+    gate = AlertGate(60, clock=lambda: now)
+    for n in range(10_000):  # never-repeating keys, one a second: HDFS block ids
+        now = float(n)
+        assert gate.allow(f"blk_{n}", RiskLevel.HIGH)
+        assert not gate.allow(f"blk_{n}", RiskLevel.HIGH)
+    assert len(gate._last) <= 2 * watch.PRUNE_FLOOR  # bounded, not 10,000
+    assert not gate.allow("blk_9990", RiskLevel.HIGH)  # still cooling down after pruning
