@@ -1,12 +1,13 @@
 """Reproducible LogPulse demo: a synthetic web-service log with a database incident.
 
-    python scripts/demo.py              # writes docs/demo/analyze.txt and docs/demo/report.html
+    python scripts/demo.py              # writes docs/demo/analyze.txt, analyze.svg, report.html
     python scripts/demo.py OUT_DIR      # somewhere else
 
 Two healthy days (daily traffic curve, the odd slow query) train the model; on the third
 day slow queries pile up, the DB connection pool times out, requests fail, a circuit
 breaker opens (a message never seen in training), and the service recovers. Logs and the
-model go to a temporary folder; only the analyze table and the HTML report are kept.
+model go to a temporary folder; only the analyze table (as text and as an SVG screenshot)
+and the HTML report are kept.
 Everything is seeded, so re-running gives the same files (apart from the "analysed" time
 in the report header).
 """
@@ -14,6 +15,7 @@ in the report header).
 from __future__ import annotations
 
 import argparse
+import io
 import math
 import random
 import re
@@ -21,8 +23,10 @@ import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
 
+from rich.console import Console
 from typer.testing import CliRunner
 
+from logpulse import cli
 from logpulse.cli import app
 
 SEED = 7
@@ -118,6 +122,17 @@ def _run(args: list[str]) -> str:
     return "".join(line.rstrip() + "\n" for line in text.splitlines())
 
 
+def _screenshot(args: list[str], path: Path) -> None:
+    """Run a command with colour and save its output as an SVG terminal screenshot."""
+    plain = cli.console
+    cli.console = Console(record=True, width=100, force_terminal=True, file=io.StringIO())
+    try:
+        _run(args)
+        cli.console.save_svg(str(path), title="logpulse " + args[0])
+    finally:
+        cli.console = plain
+
+
 def run_demo(out_dir: Path, traffic: float = 1.0) -> str:
     """Generate the logs, train, analyse and report. Returns the analyze table."""
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -130,6 +145,7 @@ def run_demo(out_dir: Path, traffic: float = 1.0) -> str:
         config.write_text(CONFIG, encoding="utf-8")
         _run(["train", str(healthy), "-c", str(config), "-o", str(model)])
         table = _run(["analyze", str(incident), "-m", str(model)])
+        _screenshot(["analyze", str(incident), "-m", str(model)], out_dir / "analyze.svg")
         _run(["report", str(incident), "-m", str(model), "-o", str(out_dir / "report.html")])
     (out_dir / "analyze.txt").write_text(table, encoding="utf-8", newline="\n")
     return table
@@ -140,7 +156,7 @@ def main() -> None:
     parser.add_argument("out_dir", nargs="?", type=Path, default=Path("docs/demo"))
     out_dir = parser.parse_args().out_dir
     run_demo(out_dir)
-    print(f"Wrote {out_dir / 'analyze.txt'} and {out_dir / 'report.html'}")
+    print(f"Wrote analyze.txt, analyze.svg and report.html to {out_dir}")
 
 
 if __name__ == "__main__":

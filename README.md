@@ -96,37 +96,19 @@ Exit codes: `0` success; `1` `analyze --fail-on LEVEL` and some window reached t
 A reproducible end-to-end run on a synthetic web-service log: two healthy days to learn from, then a day with a database incident. Slow queries pile up, the connection pool times out, checkout requests fail, a circuit breaker opens, and the service recovers.
 
 ```bash
-python scripts/demo.py            # writes docs/demo/analyze.txt and docs/demo/report.html
+python scripts/demo.py            # writes docs/demo/analyze.txt, analyze.svg and report.html
 python scripts/demo.py out/       # or anywhere else
 ```
 
-The script is seeded and runs the real `train`, `analyze` and `report` commands. Generated logs and the model go to a temporary folder. Results: [analyze output](docs/demo/analyze.txt) · [HTML report](docs/demo/report.html) (download it to view; GitHub shows HTML as source).
+The script is seeded and runs the real `train`, `analyze` and `report` commands. Generated logs and the model go to a temporary folder. Results: [analyze output](docs/demo/analyze.txt) · [HTML report](docs/demo/report.html) (download it to view; GitHub shows HTML as source). The terminal screenshot is saved by the script itself (Rich's SVG export); the report screenshot was taken with a headless browser (`msedge --headless --screenshot`).
 
-Excerpt of `docs/demo/analyze.txt`:
+`logpulse analyze` on the incident day:
 
-```text
-┌────────────────────────── Analysis ───────────────────────────┐
-│ File         incident.log                                     │
-│ Model        pca, threshold 2.421; fixed 300 s windows        │
-│ Events       71,814 (0 malformed lines skipped)               │
-│ Windows      288 scored, 15 anomalous                         │
-│ Risk levels  LOW 277   MODERATE 3   HIGH 7   CRITICAL 1       │
-│ Peak risk    87/100 CRITICAL  2026-11-30 14:40:00 to 14:45:00 │
-└───────────────────────────────────────────────────────────────┘
-│ Why this score                                                                                  │
-│ │ anomaly_score         │ 35 / 35  │ anomaly score 45 vs alarm threshold 2.42 (typical 0.237) │ │
-│ │ error_rate            │ 20 / 20  │ error rate 48.4% vs 0% in training                       │ │
-│ │ repeated_failures     │ 10 / 10  │ 116 timeout/failure events                               │ │
-│ │ consecutive_anomalies │ 10 / 10  │ 4th anomalous window in a row                            │ │
-│ │ unseen_templates      │ 6.7 / 10 │ 2 templates never seen in training                       │ │
-│ │ critical_events       │ 5 / 15   │ 1 critical event                                         │ │
-│ Most unusual templates                                                                          │
-│ │ connection pool timed out after <NUM> s (<NUM>/<NUM> connections busy)   │ 116   │ 0.0      │ │
-│ │ (never seen in training)                                                 │       │          │ │
-│ │ slow query took <NUM> ms: orders by user                                 │ 40    │ 2.5      │ │
-│ Suggestions:                                                                                    │
-│   - Database timeouts: check database health, slow queries and the connection-pool size.        │
-```
+![logpulse analyze output: summary, riskiest windows, and why the peak window scored 87/100 CRITICAL](docs/demo/analyze.svg)
+
+The HTML report (`logpulse report`) for the same day, top part:
+
+![LogPulse HTML report: summary, level counts, risk over time, errors and warnings, and the risk breakdown of the riskiest window](docs/demo/report.png)
 
 The risk score climbs to MODERATE as slow queries build up (14:05) and to HIGH once the pool starts timing out (14:25). It peaks when the circuit breaker opens, then falls back to LOW after recovery. One quiet-night window also reaches MODERATE: the threshold is a 99% quantile of normal activity, so occasional false alarms are expected. Events listed next to a window are potential contributing factors, not root causes.
 
@@ -187,6 +169,15 @@ The detector alone barely tracks the labels in this setting, because training da
 - **`watch`:** after a rotation, the renamed file is drained only if it is still in the same directory (not yet compressed or moved); with copytruncate, lines written between the last poll and the truncation are lost; line numbers count from when watching started; the newest event is processed only when the next line arrives (it might still get continuation lines).
 - **Reports:** the timeline's level bands use the default thresholds. JSON output lists every window, so it gets large on big logs (230 MB for 1M HDFS lines in session mode); the HTML report stays small (under 200 KB).
 - **z-score baseline:** with the default quantile threshold it never fires on BGL (recall 0; see [docs/detector-study.md](docs/detector-study.md)). PCA is the default; `threshold_mads` makes z-score usable at lower precision.
+
+## Future work
+
+- **More detectors:** an autoencoder, or log embeddings (e.g. sentence-transformer vectors of templates) instead of template counts, measured against the current table rather than assumed better.
+- **Failure prediction:** `prediction.FailurePredictor` is an interface only. A supervised model needs labelled failures from real systems, which LogHub's anomaly labels are not.
+- **Packaging:** a PyPI release and a Dockerfile for `watch` as a sidecar.
+- **drain3's cachetools pin:** replace or patch drain3 so MLflow can become a normal extra.
+- **Known shortcuts:** year-less syslog timestamps across New Year; `watch` can't drain a rotated file that was already compressed or moved away.
+- **Data versioning:** DVC, if datasets beyond the two pinned LogHub ones are added.
 
 ## Reproducibility and MLOps
 
