@@ -5,6 +5,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+- `windows.session_idle_seconds`: closes a session after a quiet spell, which bounds memory and lets `watch` score session models live.
+
+### Fixed
+- `watch` no longer loses lines a log got between its last poll and a rotation: the renamed file is found by its identity and read to its end first.
+- `watch` notices a file truncated and regrown past the read position within one poll, by comparing the file's first 1 KB.
+- `watch`'s alert cooldown table no longer grows forever with never-repeating keys (HDFS block ids): expired keys are pruned.
+
 ## [0.1.0] - 2026-12-07
 
 First release.

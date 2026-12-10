@@ -122,6 +122,8 @@ class WindowConfig(_Strict):
     size_seconds: int = Field(300, ge=1)
     step_seconds: int = Field(60, ge=1)  # sliding only; fixed windows step by their size
     session_key: str = r"blk_-?\d+"  # session mode: each match names a session the line joins
+    # session mode: close a session this long after its last line (None: when the input ends)
+    session_idle_seconds: int | None = Field(None, ge=1)
 
     @field_validator("session_key")
     @classmethod

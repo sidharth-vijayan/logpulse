@@ -50,12 +50,15 @@ parsing:
 # How events are grouped into the units that get scored.
 #   fixed:   back-to-back windows of size_seconds
 #   sliding: windows of size_seconds starting every step_seconds (size must be a multiple of step)
-#   session: one unit per value matched by session_key (e.g. an HDFS block id), any duration
+#   session: one unit per value matched by session_key (e.g. an HDFS block id), any duration;
+#            a session closes when the input ends, or session_idle_seconds after its last line
+#            if set (bounds memory; watch needs it to score sessions live)
 windows:
   mode: sliding
   size_seconds: 300
   step_seconds: 60
   session_key: 'blk_-?\d+'
+  session_idle_seconds: null
 
 model:
   detector: pca # zscore | iforest | pca (see docs/DECISIONS.md: why not iforest)

@@ -78,7 +78,7 @@ class Window:
 
 def make_windows(events: Iterable[LogEvent], config: WindowConfig) -> Iterator[Window]:
     if config.mode == "session":
-        return session_windows(events, config.session_key)
+        return session_windows(events, config.session_key, config.session_idle_seconds)
     step = config.size_seconds if config.mode == "fixed" else config.step_seconds
     return time_windows(events, config.size_seconds, step)
 
@@ -140,17 +140,26 @@ def _finished(
         buckets.popleft()
 
 
-def session_windows(events: Iterable[LogEvent], key_pattern: str) -> Iterator[Window]:
+def session_windows(
+    events: Iterable[LogEvent], key_pattern: str, idle_seconds: int | None = None
+) -> Iterator[Window]:
     """One window per session id matched by ``key_pattern``; a line naming two ids joins both.
 
-    Sessions have no natural end in a static file, so they are emitted when the input ends,
-    in order of first appearance.
+    Sessions have no natural end in a static file, so by default they are emitted when the
+    input ends, in order of first appearance, and all of them stay in memory until then.
+    With ``idle_seconds``, a session closes once the log's clock (its latest timestamp) is
+    more than that past the session's last line, which bounds memory and lets ``watch`` score
+    sessions live. A session that resumes after closing comes out as a second window with
+    the same key.
     """
-    # ponytail: every open session stays in memory until the input ends (fine for HDFS's
-    # 575k blocks). Live use needs an inactivity timeout to close sessions early.
     pattern = re.compile(key_pattern)
     sessions: dict[str, Window] = {}
+    idle = None if idle_seconds is None else timedelta(seconds=idle_seconds)
+    clock: datetime | None = None  # the latest timestamp seen
+    last_seen: dict[str, datetime | None] = {}  # idle mode: least recently active first
     for event in events:
+        if event.timestamp is not None and (clock is None or event.timestamp > clock):
+            clock = event.timestamp
         # dict, not set: drops repeats but keeps line order, so new sessions open in order
         for key in dict.fromkeys(m.group(0) for m in pattern.finditer(event.message)):
             window = sessions.get(key)
@@ -162,4 +171,18 @@ def session_windows(events: Iterable[LogEvent], key_pattern: str) -> Iterator[Wi
                     window.start = event.timestamp
                 if window.end is None or event.timestamp > window.end:
                     window.end = event.timestamp
+            if idle is not None:
+                last_seen.pop(key, None)
+                last_seen[key] = clock
+        if idle is None or clock is None:
+            continue
+        while last_seen:
+            key, seen = next(iter(last_seen.items()))
+            if seen is None:  # active before the first timestamp: count from now
+                last_seen[key] = clock
+                break
+            if clock - seen <= idle:
+                break
+            del last_seen[key]
+            yield sessions.pop(key)
     yield from sessions.values()
