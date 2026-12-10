@@ -1,4 +1,4 @@
-"""Experiment tracking: log each benchmark run to MLflow (optional extra ``[mlops]``).
+"""Experiment tracking: log each benchmark run to MLflow (optional, installed separately).
 
 One MLflow run per detector, so runs compare side by side in the MLflow UI. MLflow picks
 its store from ``MLFLOW_TRACKING_URI`` (default: ``mlflow.db`` in the working directory),

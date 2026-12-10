@@ -130,7 +130,7 @@ def test_benchmark_on_the_hdfs_sample(tmp_path: Path) -> None:
 def test_benchmark_track_logs_one_mlflow_run_per_detector(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    mlflow = pytest.importorskip("mlflow")  # optional extra: logpulse[mlops]
+    mlflow = pytest.importorskip("mlflow")  # optional: pip install mlflow
     monkeypatch.chdir(tmp_path)  # the store and its artifacts land here, not in the repo
     monkeypatch.setenv("MLFLOW_TRACKING_URI", "sqlite:///mlflow.db")
     log, labels = DATA / "hdfs_sample.log", DATA / "hdfs_sample_labels.csv"

@@ -32,7 +32,7 @@ flowchart LR
 python -m venv .venv
 .venv\Scripts\activate            # Windows; elsewhere: source .venv/bin/activate
 pip install -e ".[dev]"
-pip install -e ".[mlops]"         # optional: MLflow, for benchmark --track
+pip install mlflow                # optional, for benchmark --track (see note below)
 ```
 
 Requires Python 3.11+.
@@ -192,7 +192,8 @@ The detector alone barely tracks the labels in this setting, because training da
 
 - **Model cards:** `train` writes `model.json` beside `model.joblib`: the model file's sha256, the training log's sha256, the LogPulse version and git commit, the detector and its threshold, and the full config. It can be read without unpickling the model.
 - **Experiment tracking:** `benchmark --track` logs one MLflow run per detector: metrics, the config, sha256 hashes of the log and labels, the environment and the git commit, plus `benchmarks.json`/`.md` as artifacts. The store is local (`mlflow.db`, or `MLFLOW_TRACKING_URI`); `mlflow ui` compares runs.
-- **Quality gate in CI:** every push benchmarks the committed HDFS sample (100 blocks, deterministic) with tracking on, and [scripts/check_quality.py](scripts/check_quality.py) fails the build if any detector's precision, recall, F1, ROC-AUC or PR-AUC fell more than 0.01 below [results/ci-baseline.json](results/ci-baseline.json). The MLflow store is kept as a build artifact. With 40 test sessions this catches changes that break detection; it does not measure accuracy on real logs (the full benchmarks above do).
+- **Quality gate in CI:** every push benchmarks the committed HDFS sample (100 blocks, deterministic) with tracking on, and [scripts/check_quality.py](scripts/check_quality.py) fails the build if any detector's precision, recall, F1, ROC-AUC or PR-AUC fell more than 0.01 below [results/ci-baseline.json](results/ci-baseline.json). The MLflow store is kept as a build artifact.
+- **Why MLflow is installed separately:** drain3 0.9.11 pins `cachetools==4.2.1` and MLflow needs `cachetools>=5`, so pip refuses them as one install. Installed afterwards, pip warns about the pin, but drain3 works with the newer cachetools (the full test suite and the quality gate run that way in CI). With 40 test sessions this catches changes that break detection; it does not measure accuracy on real logs (the full benchmarks above do).
 
 ## Development
 

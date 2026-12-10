@@ -81,3 +81,18 @@ def test_trailing_whitespace_keeps_parameter_extraction_fast() -> None:
     parsed = miner.add(event(message("z") + "   "), with_params=True)
     assert time.perf_counter() - started < 1
     assert parsed.params == [f"z{i}" for i in range(14)]
+
+
+def test_max_clusters_evicts_the_least_recently_used_template() -> None:
+    # Drain3's bounded cluster store subclasses cachetools.LRUCache; this guards it against
+    # the newer cachetools that MLflow pulls in (drain3 pins 4.2.1).
+    miner = TemplateMiner(ParsingConfig.model_validate({"drain": {"max_clusters": 2}}))
+    words = ("alpha", "bravo", "charlie")
+    ids = [miner.add(event(f"{w} started fine")).template_id for w in words[:2]]
+    miner.add(event("alpha started fine"))  # alpha is now the most recently used
+    miner.add(event("charlie went away quietly"))  # a third template: bravo is evicted
+    assert sorted(t for t, _ in miner.templates().values()) == [
+        "alpha started fine",
+        "charlie went away quietly",
+    ]
+    assert ids[0] in miner.templates()

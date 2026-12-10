@@ -310,7 +310,7 @@ After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, b
 
 **Chosen:**
 - **Model card** (`model.json` beside the model): hashes of the model and the training log, version, git commit, config. The provenance needs no new dependency, and it can be read without unpickling.
-- **MLflow** for `benchmark --track`, as an optional extra (`logpulse[mlops]`) so the CLI stays light. One run per detector, so the UI compares detectors side by side. Local store only; no server.
+- **MLflow** for `benchmark --track`, optional and imported only with `--track`, so the CLI stays light. It is installed separately, not as an extra: drain3 0.9.11 pins `cachetools==4.2.1`, MLflow needs `cachetools>=5`, so pip rejects them together. Installed afterwards, pip only warns, and drain3 works with cachetools 7 (it uses only its stable `LRUCache`); the quality gate runs exactly that setup. Alternatives: vendoring or forking drain3 (more to maintain), or an MLflow old enough for cachetools 4 (no Python 3.14 support). One run per detector, so the UI compares detectors side by side. Local store only; no server.
 - **Quality gate:** CI benchmarks the committed HDFS sample and compares it with `results/ci-baseline.json`. The sample run is deterministic (seeded Isolation Forest, fixed data), so the tolerance can be small (0.01); one missed session costs 0.059 recall.
 
 **Rejected:** DVC (the datasets are pinned by MD5 in `scripts/download_data.py` and hashed per run, which covers versioning here); an MLflow model registry and serving (LogPulse is a CLI that loads a local file); gating on the full datasets in CI (11M lines, too slow for every push).

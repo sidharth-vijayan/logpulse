@@ -22,7 +22,6 @@ dependencies = [
 
 [project.optional-dependencies]
 dev = ["coverage>=7.4", "mypy>=1.10", "pytest>=8.0", "ruff>=0.6"]
-mlops = ["mlflow>=3.0"] # experiment tracking for `benchmark --track`
 
 [project.scripts]
 logpulse = "logpulse.cli:app"
@@ -49,7 +48,7 @@ plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
 # Libraries without type information; everything we pass across these boundaries is typed on our side.
-module = ["drain3.*", "joblib.*", "sklearn.*", "yaml.*"]
+module = ["drain3.*", "joblib.*", "mlflow.*", "sklearn.*", "yaml.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

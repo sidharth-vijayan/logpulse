@@ -304,7 +304,7 @@ def benchmark(
     cache_dir: Annotated[Path, typer.Option(help="Cache for parsed windows.")] = Path("data/cache"),
     no_cache: Annotated[bool, typer.Option("--no-cache", help="Always re-parse.")] = False,
     track: Annotated[
-        bool, typer.Option("--track", help="Also log the runs to MLflow (needs logpulse[mlops]).")
+        bool, typer.Option("--track", help="Also log the runs to MLflow (pip install mlflow).")
     ] = False,
 ) -> None:
     """Evaluate the detectors on a labelled LogHub dataset and save the metrics to results/."""
@@ -329,7 +329,7 @@ def benchmark(
             _fail(f"{needed} not found: run `python -I scripts/download_data.py` or pass --log")
 
     if track and importlib.util.find_spec("mlflow") is None:
-        _fail("--track needs MLflow: pip install -e '.[mlops]'")
+        _fail("--track needs MLflow: pip install mlflow")
     config = _load_config(config_path)
     try:
         result = evaluate.run_benchmark(
