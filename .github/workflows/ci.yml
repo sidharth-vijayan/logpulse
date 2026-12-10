@@ -38,3 +38,42 @@ jobs:
         run: |
           coverage run -m pytest
           coverage report
+
+  quality:
+    # Model quality gate: run the tests with MLflow installed (covers --track), benchmark the
+    # committed HDFS sample with tracking, and fail if any detector's precision, recall, F1,
+    # ROC-AUC or PR-AUC fell below results/ci-baseline.json.
+    name: model quality gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.14"
+          cache: pip
+          cache-dependency-path: pyproject.toml
+      - name: Install
+        # MLflow separately: drain3 pins cachetools==4.2.1, MLflow needs >=5 (see README)
+        run: |
+          python -m pip install -e ".[dev]"
+          python -m pip install mlflow
+      - name: Test with MLflow and its newer cachetools
+        run: python -m pytest -q
+      - name: Benchmark the HDFS sample (tracked)
+        env:
+          MLFLOW_TRACKING_URI: sqlite:///mlflow.db
+        run: >
+          logpulse benchmark -d hdfs --no-cache --track
+          --log tests/data/hdfs_sample.log --labels tests/data/hdfs_sample_labels.csv
+          --results-dir quality
+      - name: Compare with the baseline
+        run: python scripts/check_quality.py quality/benchmarks.json results/ci-baseline.json
+      - name: Keep the MLflow store
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mlflow-store
+          path: |
+            mlflow.db
+            mlruns/
+            quality/

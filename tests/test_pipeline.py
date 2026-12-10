@@ -1,3 +1,4 @@
+import json
 from pathlib import Path
 
 import joblib
@@ -10,7 +11,9 @@ from logpulse.parsing.reader import read_lines
 from logpulse.parsing.templates import TemplateMiner
 from logpulse.pipeline import (
     MIN_TRAINING_WINDOWS,
+    card_path,
     describe_windows,
+    file_sha256,
     fit_detector,
     load_bundle,
     mine_events,
@@ -53,6 +56,12 @@ def test_train_save_and_load_round_trip(tmp_path: Path) -> None:
     assert (
         TemplateMiner(SESSIONS.parsing, state=loaded.miner_state).templates() == miner.templates()
     )
+    # the model card describes this exact file, readable without unpickling it
+    card = json.loads(card_path(path).read_text(encoding="utf-8"))
+    assert card["model_sha256"] == file_sha256(path)
+    assert card["detector"] == bundle.detector.name
+    assert card["trained_on"]["windows"] == 100
+    assert card["config"]["windows"]["mode"] == "session"
 
 
 def test_load_rejects_files_that_are_not_models(tmp_path: Path) -> None:

@@ -5,6 +5,7 @@ Exit codes: 0 success; 1 `analyze --fail-on LEVEL` and some window reached LEVEL
 2 usage, config or input errors.
 """
 
+import importlib.util
 import io
 import logging
 import math
@@ -261,6 +262,7 @@ def train(
         bundle = pipeline.train(windows, miner, config, parser.name, path.name)
     except ValueError as e:  # too few windows
         _fail(str(e))
+    bundle.trained_on["sha256"] = pipeline.file_sha256(path)
     try:
         pipeline.save_bundle(bundle, out)
     except OSError as e:
@@ -277,7 +279,7 @@ def train(
     grid.add_row(
         "Detector", f"{bundle.detector.name}, alarm threshold {bundle.detector.threshold:.4g}"
     )
-    grid.add_row("Saved to", Text(str(out)))
+    grid.add_row("Saved to", Text(f"{out} (model card: {pipeline.card_path(out).name})"))
     grid.add_row("Time", f"{time.perf_counter() - started:.1f} s")
     console.print(Panel(grid, title="Model trained", expand=False))
 
@@ -301,6 +303,9 @@ def benchmark(
     ),
     cache_dir: Annotated[Path, typer.Option(help="Cache for parsed windows.")] = Path("data/cache"),
     no_cache: Annotated[bool, typer.Option("--no-cache", help="Always re-parse.")] = False,
+    track: Annotated[
+        bool, typer.Option("--track", help="Also log the runs to MLflow (pip install mlflow).")
+    ] = False,
 ) -> None:
     """Evaluate the detectors on a labelled LogHub dataset and save the metrics to results/."""
     from logpulse import evaluate  # imports scikit-learn: only when a command needs it
@@ -323,6 +328,8 @@ def benchmark(
         if needed is not None and not needed.is_file():
             _fail(f"{needed} not found: run `python -I scripts/download_data.py` or pass --log")
 
+    if track and importlib.util.find_spec("mlflow") is None:
+        _fail("--track needs MLflow: pip install mlflow")
     config = _load_config(config_path)
     try:
         result = evaluate.run_benchmark(
@@ -365,6 +372,14 @@ def benchmark(
     )
     console.print(table)
     console.print(Text(f"Saved to {results_dir / 'benchmarks.json'} and benchmarks.md"))
+    if track:
+        from logpulse import tracking
+        from logpulse.pipeline import file_sha256
+
+        inputs = {"log": log_path} | ({"labels": labels_path} if labels_path else {})
+        hashes = {name: file_sha256(p) for name, p in inputs.items()}
+        runs = tracking.log_benchmark(result, config, hashes, results_dir)
+        console.print(Text(f"Logged {len(runs)} MLflow runs to experiment {tracking.EXPERIMENT!r}"))
 
 
 def _prepare(
