@@ -516,8 +516,15 @@ def watch(
     from logpulse.watch import AlertGate, follow
 
     bundle, config, parser = _prepare(path, model_path, fmt, config_path, window=None)
-    if bundle.config.windows.mode == "session":
-        _fail("watch needs a model trained on time windows: sessions only end with the input")
+    windows = bundle.config.windows
+    if windows.mode == "session":
+        idle = config.windows.session_idle_seconds
+        if idle is None:
+            _fail(
+                "watch on a session model needs windows.session_idle_seconds in the config: "
+                "otherwise sessions only end with the input"
+            )
+        windows = windows.model_copy(update={"session_idle_seconds": idle})
     analyzer = analysis.Analyzer(bundle, config)
     gate = AlertGate(config.watch.cooldown_seconds)
     alert_from = RISK_ORDER.index(RiskLevel(config.watch.alert_level))
@@ -535,14 +542,14 @@ def watch(
     console.print(
         Text(
             f"Watching {path} with {bundle.detector.name} on "
-            f"{pipeline.describe_windows(bundle.config.windows)}; alerting at "
+            f"{pipeline.describe_windows(windows)}; alerting at "
             f"{config.watch.alert_level} and above. Ctrl+C to stop.",
             style="bold",
         )
     )
     scored = alerts = 0
     try:
-        for window in make_windows(events, bundle.config.windows):
+        for window in make_windows(events, windows):
             scored += 1
             result = analyzer.report(window)
             if RISK_ORDER.index(result.risk.level) >= alert_from and gate.allow(

@@ -122,7 +122,7 @@ Measured with `logpulse parse` on the full files (Windows 11, Python 3.14, one p
 
 **Alternatives:** `pandas.resample` / `rolling` (needs the whole file in memory and a second code path for live data); counting-based windows of N lines (meaningless when traffic volume changes, and volume changes are themselves a signal).
 
-**Known limits:** events must be roughly time-ordered; a late event is counted in the current step. Sessions stay in memory until the input ends (fine for HDFS's 575k blocks; live session mode would need an inactivity timeout).
+**Known limits:** events must be roughly time-ordered; a late event is counted in the current step. Sessions stay in memory until the input ends (fine for HDFS's 575k blocks). For live use, `windows.session_idle_seconds` closes a session once the log's clock is that far past its last line; a session that resumes later comes out as a second window, so it is off by default.
 
 ---
 

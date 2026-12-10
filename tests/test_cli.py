@@ -225,7 +225,7 @@ def test_watch_alerts_with_cooldown(
     assert "Database timeouts" in result.output
 
 
-def test_watch_rejects_session_models(tmp_path: Path) -> None:
+def test_watch_needs_an_idle_timeout_for_session_models(tmp_path: Path) -> None:
     config = tmp_path / "sessions.yaml"
     config.write_text("windows:\n  mode: session\n")
     model = tmp_path / "sessions.joblib"
@@ -235,7 +235,7 @@ def test_watch_rejects_session_models(tmp_path: Path) -> None:
     assert trained.exit_code == 0, trained.output
     result = runner.invoke(app, ["watch", str(tmp_path / "x.log"), "-m", str(model)])
     assert result.exit_code == 2
-    assert "time windows" in result.output
+    assert "session_idle_seconds" in result.output
 
 
 @pytest.mark.parametrize("command", ["analyze", "report", "watch"])

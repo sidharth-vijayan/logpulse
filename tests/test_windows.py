@@ -1,5 +1,6 @@
 import time
 from collections import Counter
+from collections.abc import Iterator
 from datetime import datetime, timedelta
 
 from logpulse.config import WindowConfig
@@ -128,6 +129,29 @@ def test_sessions_first_named_on_one_line_keep_the_line_order() -> None:
     ids = [f"blk_{n}" for n in (5, -2, 9, 1, 7, 3, -8, 4)]
     windows = session_windows([event(0, message=" ".join(ids))], BLK)
     assert [w.key for w in windows] == ids
+
+
+def test_idle_sessions_close_early_and_a_resumed_session_reopens() -> None:
+    events = [
+        event(0, message="blk_1 opened"),
+        event(5, message="blk_2 opened"),
+        event(50, message="blk_2 still busy"),
+        event(70, message="blk_3 opened"),  # blk_1 idle 70 s > 60 s: closes here
+        event(200, message="blk_1 is back"),  # blk_2 and blk_3 idle too long: close first
+    ]
+    out: list[tuple[str, int]] = []
+    for window in session_windows(events, BLK, idle_seconds=60):
+        out.append((window.key, window.total))
+    assert out == [("blk_1", 1), ("blk_2", 2), ("blk_3", 1), ("blk_1", 1)]
+
+
+def test_idle_sessions_are_emitted_while_the_input_is_still_running() -> None:
+    def endless() -> Iterator[LogEvent]:
+        for n in range(10**9):  # a live log: never ends
+            yield event(n * 10, message=f"blk_{n}")
+
+    first = next(session_windows(endless(), BLK, idle_seconds=30))
+    assert first.key == "blk_0"
 
 
 def test_make_windows_follows_the_configured_mode() -> None:
