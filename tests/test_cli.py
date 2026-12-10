@@ -1,4 +1,5 @@
 from collections.abc import Iterator
+from importlib.metadata import version
 from pathlib import Path
 
 import pytest
@@ -23,7 +24,7 @@ parsing:
 def test_version() -> None:
     result = runner.invoke(app, ["--version"])
     assert result.exit_code == 0
-    assert "logpulse 0.1.0" in result.output
+    assert result.output == f"logpulse {version('logpulse')}\n"
 
 
 def test_parse_detects_and_summarises_a_loghub_sample() -> None:
