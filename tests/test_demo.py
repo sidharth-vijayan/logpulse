@@ -19,4 +19,5 @@ def test_demo_incident_reaches_high(tmp_path: Path) -> None:
     assert "never seen in training" in table
     assert "Database timeouts" in table
     assert (tmp_path / "report.html").stat().st_size > 0
+    assert "Peak&#160;risk" in (tmp_path / "analyze.svg").read_text(encoding="utf-8")  # SVG spaces
     assert (tmp_path / "analyze.txt").read_text(encoding="utf-8") == table

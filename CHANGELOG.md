@@ -5,6 +5,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+- README screenshots: the demo's `analyze` output (an SVG that `scripts/demo.py` now writes) and the HTML report.
+- README "Future work" section.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
