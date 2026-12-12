@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-12
+
 ### Added
 - README screenshots: the demo's `analyze` output (an SVG that `scripts/demo.py` now writes) and the HTML report.
 - README "Future work" section.
@@ -92,6 +94,7 @@ First release.
 - Terminal control sequences and lone surrogates in log text are replaced before display.
 - `analyze`, `report` and `watch` require `--model-path`: model files are pickles and are never loaded implicitly from the current directory.
 
-[Unreleased]: https://github.com/sidharth-vijayan/logpulse/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/sidharth-vijayan/logpulse/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/sidharth-vijayan/logpulse/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/sidharth-vijayan/logpulse/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sidharth-vijayan/logpulse/releases/tag/v0.1.0
