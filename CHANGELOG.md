@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Changed
+- README rewritten: shorter, plainer, organised around what the tool does and how to use it; implementation detail moved to docs/DECISIONS.md.
+
 ## [0.2.1] - 2026-12-12
 
 ### Added
