@@ -183,6 +183,8 @@ Counts are log-scaled first because a jump from 0 to 5 matters more than one fro
 
 **Why:** real failure prediction needs labelled incident history ("the service failed at T"), which LogHub doesn't provide in that form. Defining where such a model would plug in, using the same feature matrices, shows the extension path without pretending the current tool predicts failures.
 
+**Update (2026-12-18):** implemented and measured as a study on BGL, whose alert tags serve as failure labels; see #26.
+
 ---
 
 ## 16. Risk score: six capped, itemised signals (2026-12-01)
@@ -316,4 +318,33 @@ After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, b
 **Rejected:** DVC (the datasets are pinned by MD5 in `scripts/download_data.py` and hashed per run, which covers versioning here); an MLflow model registry and serving (LogPulse is a CLI that loads a local file); gating on the full datasets in CI (11M lines, too slow for every push).
 
 **Limits:** the gate's sample is small, so it catches breakage, not small accuracy changes. The baseline was recorded on Windows; the gate runs on Ubuntu, and the tolerance absorbs float differences across platforms.
+
+---
+
+## 26. Failure prediction: built and measured as a study, not shipped (2026-12-18)
+
+**Question:** can the logs warn before a failure starts? #15 left only an interface. BGL has timestamped labels (lines the administrators tagged as alerts), so the question can be tested there. Details and tables: [prediction-study.md](prediction-study.md).
+
+**Chosen:**
+- **The task.** BGL is cut into 10-minute windows, and a window fails if it holds a tagged line. The target is a failure starting within 1, 6 or 12 hours after the window ends. The headline question only scores windows with no failure in the past hour, so that a correct answer is a warning and not the observation that something is already failing.
+- **Features.** LogPulse's own window features plus their sums over the past hour. No new feature code, so a result says something about the features the product already has.
+- **Model.** `HistGradientBoostingClassifier` with balanced class weights, behind the existing `FailurePredictor` protocol (`prediction.GradientBoostingPredictor`). No new dependency.
+- **Evaluation.**
+  - Split by time: fit on 45%, threshold on 15% (the supervised model may use labels to choose its threshold, just not the test labels), test on 40%.
+  - Compared against simple scorers: the PCA anomaly score, errors in the past hour, and "failing now".
+  - Reported per new failure as well: warned or not, the lead time, and false alarms per day. "Warned before 187 of 189" means nothing without the false-alarm rate next to it.
+- **A study, not a feature.** It lives in `scripts/prediction_study.py`, like the demo, rather than in a CLI command, because a command would suggest the tool predicts failures.
+
+**Result:** no useful warning signal.
+- One hour ahead on quiet windows: ROC-AUC 0.517, and precision 0.102 against a 0.097 base rate.
+- At 6 and 12 hours, failures follow most windows, so the best-F1 threshold degenerates into "always warn". At those horizons, ROC-AUC stays at 0.51-0.60 for every scorer. The highest anywhere is 0.628.
+- The only scorer with some lift is "errors in the last hour" across all windows, one hour ahead (precision 0.232 vs base 0.127), because failures cluster. The model doesn't beat it.
+
+**Check:** the same script on a synthetic log with a planted warning sign, 20-40 minutes before each failure, warns before nearly every failure with no false alarms (`tests/test_prediction_study.py`). So the pipeline can find a signal that is there.
+
+**Alternatives:**
+- Random or overlapping train/test splits: these leak the future and give flattering numbers.
+- Window-level F1 only: it hides the "always warn" degeneration.
+- A sequence model (LSTM): it would need PyTorch, which the brief rules out before the stretch goals, and the tree model's near-chance result suggests the signal isn't there to model.
+- HDFS: its labels are per block, with no failure times to predict.
 
