@@ -5,6 +5,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 - Failure-prediction study on BGL: `prediction.GradientBoostingPredictor` implements the `FailurePredictor` interface, and `scripts/prediction_study.py` compares it with simple rules (results in `results/prediction.md`, discussion in `docs/prediction-study.md`). It predicts no better than chance there, so it is not used by any command.
 
@@ -100,7 +102,8 @@ First release.
 - Terminal control sequences and lone surrogates in log text are replaced before display.
 - `analyze`, `report` and `watch` require `--model-path`: model files are pickles and are never loaded implicitly from the current directory.
 
-[Unreleased]: https://github.com/sidharth-vijayan/logpulse/compare/v0.2.1...HEAD
+[Unreleased]: https://github.com/sidharth-vijayan/logpulse/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/sidharth-vijayan/logpulse/compare/v0.2.1...v0.3.0
 [0.2.1]: https://github.com/sidharth-vijayan/logpulse/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/sidharth-vijayan/logpulse/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/sidharth-vijayan/logpulse/releases/tag/v0.1.0
