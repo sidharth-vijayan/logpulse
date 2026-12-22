@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+- Failure-prediction study on BGL: `prediction.GradientBoostingPredictor` implements the `FailurePredictor` interface, and `scripts/prediction_study.py` compares it with simple rules (results in `results/prediction.md`, discussion in `docs/prediction-study.md`). It predicts no better than chance there, so it is not used by any command.
+
 ### Changed
 - README rewritten: shorter, plainer, organised around what the tool does and how to use it; implementation detail moved to docs/DECISIONS.md.
 

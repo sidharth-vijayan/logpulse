@@ -118,6 +118,12 @@ Scoring each window takes well under a millisecond with PCA. More columns (PR-AU
 
 The detectors are only one part of the risk score. When a model was trained on raw BGL logs that included incidents, as would happen with real unlabelled logs, the detector alone found almost nothing. The full risk score still flagged 79% of the problem windows at MODERATE or above, with a precision of 0.62. Most of that comes from the simple signals: error rate, critical events and never-seen messages. Details are in [docs/DECISIONS.md](docs/DECISIONS.md) (section 21).
 
+### Can it predict failures?
+
+Not usefully, at least on BGL. LogPulse detects problems as they happen. To check whether the logs could also warn ahead of time, a gradient-boosted model was trained on BGL, using the administrators' alert tags as failure labels. It was asked, after each quiet 10-minute window, whether a failure would start within the next hour.
+
+On 85 days of test data it scored a ROC-AUC of 0.517, where 0.5 is a coin flip. Its warnings were right 10.2% of the time, against 9.7% for a random guess. Longer horizons and simple rules did no better. The same code finds a warning sign when one is planted in a synthetic log, so the result reflects the data: on BGL, the first visible sign of a failure is usually the failure itself, which is when detection reacts. The [prediction study](docs/prediction-study.md) has the full setup and numbers.
+
 ## Reproducibility
 
 - `train` saves a small `model.json` next to each model. It records what the model was trained on (with a SHA-256 hash of the log), the settings, the detector's threshold and the git commit, and it can be read without loading the model.
@@ -136,7 +142,7 @@ The detectors are only one part of the risk score. When a model was trained on r
 ## Future work
 
 - Try other detectors, such as an autoencoder or text embeddings of the templates, and compare them against the tables above.
-- A real failure-prediction model. The code has an interface for it, but it needs labelled failure data that these datasets don't have.
+- Failure prediction for one narrower kind of failure, or with days of history instead of an hour. On BGL as a whole it was no better than chance (see the prediction study).
 - A PyPI package and a Docker image for running `watch` next to a service.
 
 ## Development
