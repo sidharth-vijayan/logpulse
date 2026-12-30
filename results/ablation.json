@@ -1,0 +1,1013 @@
+{
+  "created": "2026-12-30T08:18:51",
+  "results": [
+    {
+      "dataset": "bgl",
+      "windows": 52305,
+      "labelled": 3978,
+      "moderate": 30,
+      "models": {
+        "everything": {
+          "train_windows": 20249,
+          "detector_alarm": {
+            "precision": 0.164,
+            "recall": 0.009,
+            "f1": 0.017
+          },
+          "rows": [
+            {
+              "variant": "all six signals",
+              "precision": 0.623,
+              "recall": 0.786,
+              "f1": 0.695,
+              "pr_auc": 0.692,
+              "best_f1_oracle": 0.707,
+              "best_cutoff": 28,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without anomaly_score",
+              "precision": 0.652,
+              "recall": 0.781,
+              "f1": 0.711,
+              "pr_auc": 0.742,
+              "best_f1_oracle": 0.72,
+              "best_cutoff": 28,
+              "f1_change": [
+                -0.003,
+                0.044
+              ],
+              "pr_auc_change": [
+                -0.011,
+                0.126
+              ]
+            },
+            {
+              "variant": "without error_rate",
+              "precision": 0.797,
+              "recall": 0.112,
+              "f1": 0.197,
+              "pr_auc": 0.703,
+              "best_f1_oracle": 0.753,
+              "best_cutoff": 12,
+              "f1_change": [
+                -0.572,
+                -0.423
+              ],
+              "pr_auc_change": [
+                -0.003,
+                0.029
+              ]
+            },
+            {
+              "variant": "without critical_events",
+              "precision": 0.642,
+              "recall": 0.387,
+              "f1": 0.483,
+              "pr_auc": 0.547,
+              "best_f1_oracle": 0.629,
+              "best_cutoff": 21,
+              "f1_change": [
+                -0.258,
+                -0.171
+              ],
+              "pr_auc_change": [
+                -0.185,
+                -0.08
+              ]
+            },
+            {
+              "variant": "without repeated_failures",
+              "precision": 0.627,
+              "recall": 0.785,
+              "f1": 0.697,
+              "pr_auc": 0.701,
+              "best_f1_oracle": 0.709,
+              "best_cutoff": 28,
+              "f1_change": [
+                -0.0,
+                0.005
+              ],
+              "pr_auc_change": [
+                -0.022,
+                0.046
+              ]
+            },
+            {
+              "variant": "without unseen_templates",
+              "precision": 0.623,
+              "recall": 0.759,
+              "f1": 0.684,
+              "pr_auc": 0.595,
+              "best_f1_oracle": 0.7,
+              "best_cutoff": 26,
+              "f1_change": [
+                -0.02,
+                -0.004
+              ],
+              "pr_auc_change": [
+                -0.124,
+                -0.067
+              ]
+            },
+            {
+              "variant": "without consecutive_anomalies",
+              "precision": 0.623,
+              "recall": 0.786,
+              "f1": 0.695,
+              "pr_auc": 0.708,
+              "best_f1_oracle": 0.707,
+              "best_cutoff": 28,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.039
+              ]
+            },
+            {
+              "variant": "without the detector (both its signals)",
+              "precision": 0.658,
+              "recall": 0.781,
+              "f1": 0.714,
+              "pr_auc": 0.744,
+              "best_f1_oracle": 0.725,
+              "best_cutoff": 28,
+              "f1_change": [
+                -0.003,
+                0.055
+              ],
+              "pr_auc_change": [
+                -0.011,
+                0.132
+              ]
+            },
+            {
+              "variant": "only anomaly_score",
+              "precision": 0.208,
+              "recall": 0.003,
+              "f1": 0.005,
+              "pr_auc": 0.147,
+              "best_f1_oracle": 0.29,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.745,
+                -0.624
+              ],
+              "pr_auc_change": [
+                -0.61,
+                -0.453
+              ]
+            },
+            {
+              "variant": "only error_rate",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.415,
+              "best_f1_oracle": 0.607,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.749,
+                -0.631
+              ],
+              "pr_auc_change": [
+                -0.351,
+                -0.215
+              ]
+            },
+            {
+              "variant": "only critical_events",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.678,
+              "best_f1_oracle": 0.784,
+              "best_cutoff": 6,
+              "f1_change": [
+                -0.749,
+                -0.631
+              ],
+              "pr_auc_change": [
+                -0.097,
+                0.087
+              ]
+            },
+            {
+              "variant": "only repeated_failures",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.25,
+              "best_f1_oracle": 0.45,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.749,
+                -0.631
+              ],
+              "pr_auc_change": [
+                -0.519,
+                -0.353
+              ]
+            },
+            {
+              "variant": "only unseen_templates",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.151,
+              "best_f1_oracle": 0.276,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.749,
+                -0.631
+              ],
+              "pr_auc_change": [
+                -0.635,
+                -0.434
+              ]
+            },
+            {
+              "variant": "only consecutive_anomalies",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.076,
+              "best_f1_oracle": 0.002,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.749,
+                -0.631
+              ],
+              "pr_auc_change": [
+                -0.709,
+                -0.511
+              ]
+            }
+          ]
+        },
+        "healthy": {
+          "train_windows": 18943,
+          "detector_alarm": {
+            "precision": 0.403,
+            "recall": 0.066,
+            "f1": 0.114
+          },
+          "rows": [
+            {
+              "variant": "all six signals",
+              "precision": 0.61,
+              "recall": 0.867,
+              "f1": 0.716,
+              "pr_auc": 0.802,
+              "best_f1_oracle": 0.736,
+              "best_cutoff": 26,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without anomaly_score",
+              "precision": 0.671,
+              "recall": 0.833,
+              "f1": 0.743,
+              "pr_auc": 0.801,
+              "best_f1_oracle": 0.776,
+              "best_cutoff": 28,
+              "f1_change": [
+                -0.0,
+                0.06
+              ],
+              "pr_auc_change": [
+                -0.036,
+                0.038
+              ]
+            },
+            {
+              "variant": "without error_rate",
+              "precision": 0.713,
+              "recall": 0.242,
+              "f1": 0.361,
+              "pr_auc": 0.73,
+              "best_f1_oracle": 0.781,
+              "best_cutoff": 17,
+              "f1_change": [
+                -0.416,
+                -0.292
+              ],
+              "pr_auc_change": [
+                -0.145,
+                0.005
+              ]
+            },
+            {
+              "variant": "without critical_events",
+              "precision": 0.656,
+              "recall": 0.558,
+              "f1": 0.603,
+              "pr_auc": 0.656,
+              "best_f1_oracle": 0.702,
+              "best_cutoff": 24,
+              "f1_change": [
+                -0.145,
+                -0.081
+              ],
+              "pr_auc_change": [
+                -0.209,
+                -0.079
+              ]
+            },
+            {
+              "variant": "without repeated_failures",
+              "precision": 0.615,
+              "recall": 0.866,
+              "f1": 0.719,
+              "pr_auc": 0.807,
+              "best_f1_oracle": 0.766,
+              "best_cutoff": 37,
+              "f1_change": [
+                -0.0,
+                0.006
+              ],
+              "pr_auc_change": [
+                -0.019,
+                0.028
+              ]
+            },
+            {
+              "variant": "without unseen_templates",
+              "precision": 0.615,
+              "recall": 0.804,
+              "f1": 0.697,
+              "pr_auc": 0.693,
+              "best_f1_oracle": 0.701,
+              "best_cutoff": 28,
+              "f1_change": [
+                -0.036,
+                -0.0
+              ],
+              "pr_auc_change": [
+                -0.135,
+                -0.081
+              ]
+            },
+            {
+              "variant": "without consecutive_anomalies",
+              "precision": 0.61,
+              "recall": 0.867,
+              "f1": 0.716,
+              "pr_auc": 0.806,
+              "best_f1_oracle": 0.736,
+              "best_cutoff": 26,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.009
+              ]
+            },
+            {
+              "variant": "without the detector (both its signals)",
+              "precision": 0.671,
+              "recall": 0.833,
+              "f1": 0.743,
+              "pr_auc": 0.801,
+              "best_f1_oracle": 0.776,
+              "best_cutoff": 28,
+              "f1_change": [
+                -0.0,
+                0.06
+              ],
+              "pr_auc_change": [
+                -0.036,
+                0.038
+              ]
+            },
+            {
+              "variant": "only anomaly_score",
+              "precision": 0.385,
+              "recall": 0.056,
+              "f1": 0.097,
+              "pr_auc": 0.249,
+              "best_f1_oracle": 0.448,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.682,
+                -0.553
+              ],
+              "pr_auc_change": [
+                -0.597,
+                -0.496
+              ]
+            },
+            {
+              "variant": "only error_rate",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.425,
+              "best_f1_oracle": 0.62,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.767,
+                -0.656
+              ],
+              "pr_auc_change": [
+                -0.43,
+                -0.321
+              ]
+            },
+            {
+              "variant": "only critical_events",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.678,
+              "best_f1_oracle": 0.784,
+              "best_cutoff": 6,
+              "f1_change": [
+                -0.767,
+                -0.656
+              ],
+              "pr_auc_change": [
+                -0.165,
+                -0.078
+              ]
+            },
+            {
+              "variant": "only repeated_failures",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.25,
+              "best_f1_oracle": 0.45,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.767,
+                -0.656
+              ],
+              "pr_auc_change": [
+                -0.606,
+                -0.491
+              ]
+            },
+            {
+              "variant": "only unseen_templates",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.267,
+              "best_f1_oracle": 0.372,
+              "best_cutoff": 8,
+              "f1_change": [
+                -0.767,
+                -0.656
+              ],
+              "pr_auc_change": [
+                -0.599,
+                -0.46
+              ]
+            },
+            {
+              "variant": "only consecutive_anomalies",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.076,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.767,
+                -0.656
+              ],
+              "pr_auc_change": [
+                -0.769,
+                -0.675
+              ]
+            }
+          ]
+        }
+      }
+    },
+    {
+      "dataset": "hdfs",
+      "windows": 230025,
+      "labelled": 5680,
+      "moderate": 30,
+      "models": {
+        "everything": {
+          "train_windows": 345036,
+          "detector_alarm": {
+            "precision": 0.865,
+            "recall": 0.006,
+            "f1": 0.011
+          },
+          "rows": [
+            {
+              "variant": "all six signals",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without anomaly_score",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.03,
+              "best_f1_oracle": 0.011,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.007,
+                -0.003
+              ]
+            },
+            {
+              "variant": "without error_rate",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without critical_events",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without repeated_failures",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                -0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without unseen_templates",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                -0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without consecutive_anomalies",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without the detector (both its signals)",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.03,
+              "best_f1_oracle": 0.011,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.007,
+                -0.003
+              ]
+            },
+            {
+              "variant": "only anomaly_score",
+              "precision": 1.0,
+              "recall": 0.006,
+              "f1": 0.011,
+              "pr_auc": 0.035,
+              "best_f1_oracle": 0.025,
+              "best_cutoff": 1,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                -0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "only error_rate",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.025,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.015,
+                -0.006
+              ]
+            },
+            {
+              "variant": "only critical_events",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.025,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.015,
+                -0.006
+              ]
+            },
+            {
+              "variant": "only repeated_failures",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.029,
+              "best_f1_oracle": 0.009,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.008,
+                -0.004
+              ]
+            },
+            {
+              "variant": "only unseen_templates",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.026,
+              "best_f1_oracle": 0.003,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.013,
+                -0.005
+              ]
+            },
+            {
+              "variant": "only consecutive_anomalies",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.025,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.022,
+                -0.003
+              ],
+              "pr_auc_change": [
+                -0.015,
+                -0.006
+              ]
+            }
+          ]
+        },
+        "healthy": {
+          "train_windows": 333878,
+          "detector_alarm": {
+            "precision": 0.947,
+            "recall": 0.521,
+            "f1": 0.672
+          },
+          "rows": [
+            {
+              "variant": "all six signals",
+              "precision": 0.942,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.928,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 2,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without anomaly_score",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.258,
+              "best_f1_oracle": 0.385,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.756,
+                -0.507
+              ]
+            },
+            {
+              "variant": "without error_rate",
+              "precision": 0.942,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.928,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 2,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without critical_events",
+              "precision": 0.942,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.928,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 2,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without repeated_failures",
+              "precision": 0.942,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.928,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 2,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without unseen_templates",
+              "precision": 0.941,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.925,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.001,
+                0.0
+              ],
+              "pr_auc_change": [
+                -0.009,
+                -0.001
+              ]
+            },
+            {
+              "variant": "without consecutive_anomalies",
+              "precision": 0.942,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.928,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 2,
+              "f1_change": [
+                0.0,
+                0.0
+              ],
+              "pr_auc_change": [
+                0.0,
+                0.0
+              ]
+            },
+            {
+              "variant": "without the detector (both its signals)",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.258,
+              "best_f1_oracle": 0.385,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.756,
+                -0.507
+              ]
+            },
+            {
+              "variant": "only anomaly_score",
+              "precision": 0.941,
+              "recall": 0.465,
+              "f1": 0.622,
+              "pr_auc": 0.925,
+              "best_f1_oracle": 0.925,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.001,
+                0.0
+              ],
+              "pr_auc_change": [
+                -0.009,
+                -0.001
+              ]
+            },
+            {
+              "variant": "only error_rate",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.025,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.951,
+                -0.864
+              ]
+            },
+            {
+              "variant": "only critical_events",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.025,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.951,
+                -0.864
+              ]
+            },
+            {
+              "variant": "only repeated_failures",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.029,
+              "best_f1_oracle": 0.009,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.946,
+                -0.859
+              ]
+            },
+            {
+              "variant": "only unseen_templates",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.258,
+              "best_f1_oracle": 0.385,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.756,
+                -0.507
+              ]
+            },
+            {
+              "variant": "only consecutive_anomalies",
+              "precision": 0.0,
+              "recall": 0.0,
+              "f1": 0.0,
+              "pr_auc": 0.025,
+              "best_f1_oracle": 0.0,
+              "best_cutoff": 1,
+              "f1_change": [
+                -0.763,
+                -0.543
+              ],
+              "pr_auc_change": [
+                -0.951,
+                -0.864
+              ]
+            }
+          ]
+        }
+      }
+    }
+  ]
+}
