@@ -348,3 +348,19 @@ After the burst change, its HDFS F1 is 0.000 (from 0.019). It stays available, b
 - A sequence model (LSTM): it would need PyTorch, which the brief rules out before the stretch goals, and the tree model's near-chance result suggests the signal isn't there to model.
 - HDFS: its labels are per block, with no failure times to predict.
 
+---
+
+## 27. Risk-score ablation: keep both the detector and the rules (2026-12-30)
+
+**Question:** #21 found that the rules do most of the work on BGL. Does the detector add anything to the risk score? Details and tables: [ablation-study.md](ablation-study.md).
+
+**Method:** leave out each signal's points in turn and re-measure, on BGL and HDFS, with models trained on everything and on healthy windows only. PR-AUC is reported next to F1, because removing points also makes a fixed cut-off harder to reach.
+
+**Result:**
+- BGL: the detector adds nothing measurable (F1 0.695 with it, 0.714 without; 95% interval of the change -0.003 to +0.055).
+- HDFS, healthy training log: the detector is everything (F1 0.622 with it, 0.000 without).
+- HDFS, incidents in the training log: nothing works (F1 0.011).
+
+**Chosen:** keep all six signals and their weights. The two halves cover different kinds of log.
+
+**Rejected:** re-weighting or dropping signals (repeated failures and windows in a row never helped). That would be tuning on test data, on two datasets that disagree.

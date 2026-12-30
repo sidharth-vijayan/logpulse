@@ -5,6 +5,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions follo
 
 ## [Unreleased]
 
+### Added
+- Risk-score ablation on BGL and HDFS (`scripts/risk_ablation.py`, results in `results/ablation.md`, discussion in `docs/ablation-study.md`). The rules carry the score on BGL and the detector carries it on HDFS. No defaults changed.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added

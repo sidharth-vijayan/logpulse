@@ -116,7 +116,9 @@ PCA does best on both datasets. When it raises an alarm it is almost always righ
 
 Scoring each window takes well under a millisecond with PCA. More columns (PR-AUC, the best possible F1, latency) are in [results/benchmarks.md](results/benchmarks.md), and the reasons behind these numbers are worked through in the [detector study](docs/detector-study.md).
 
-The detectors are only one part of the risk score. When a model was trained on raw BGL logs that included incidents, as would happen with real unlabelled logs, the detector alone found almost nothing. The full risk score still flagged 79% of the problem windows at MODERATE or above, with a precision of 0.62. Most of that comes from the simple signals: error rate, critical events and never-seen messages. Details are in [docs/DECISIONS.md](docs/DECISIONS.md) (section 21).
+The detectors are only one part of the risk score. When a model was trained on raw BGL logs that included incidents, as would happen with real unlabelled logs, the detector alone found almost nothing. The full risk score still flagged 79% of the problem windows at MODERATE or above, with a precision of 0.62. Details are in [docs/DECISIONS.md](docs/DECISIONS.md) (section 21).
+
+Leaving out signals one at a time shows which part does the work, and it depends on the log. On BGL, where problems are logged as errors, the simple rules do it, and removing the detector changes nothing measurable (F1 0.70 with it, 0.71 without). On HDFS, where bad blocks rarely log an error, the rules alone find nothing: with a healthy training log, F1 is 0.62 with the detector and 0 without it. The detector does need that healthy log. Trained on HDFS with its incidents included, it finds almost none of them. See the [ablation study](docs/ablation-study.md).
 
 ### Can it predict failures?
 
@@ -168,7 +170,7 @@ src/logpulse/
   watch.py        following a live file
   evaluate.py     benchmarks
 scripts/          dataset download, demo, CI quality check
-docs/             design decisions, detector study, demo output
+docs/             design decisions, studies, demo output
 ```
 
 ## Credits
